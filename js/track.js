@@ -53,6 +53,7 @@ const GAP = 12, ACROSS = { run: 6, walk: 2.5 };      // s without a position bef
 const JOG = 2.05;                                    // m/s, about 8 min per km: from here on hardly anyone still walks
 const FASTEST = 15, MOST_SPLITS = 1000;              // m/s that nobody has ever run, whatever a file says, and splits that are counted
 const DARK = 6000, SPOKE = 10000;                    // ms without a good position before steps give the distance; a step counter that said something within this time is working
+const NEW = 12000;                                   // ms after the start in which nobody is told that they stand: it takes a few steps until they are recognised
 const NAME = { run: 'Run', walk: 'Walk', auto: 'Recording' };
 
 /* How long a step is in m at c steps a minute. Walking: from 7300 steps of people whose way was measured at the foot (StrideLengthEstimation). A run on the spot or on a treadmill can only be guessed */
@@ -152,7 +153,7 @@ export function recorder({ type = 'run', kg = 70, unit = 'km', autoPause = true,
       }
       if (autoPause) {
         /* a rough position without a speed can't tell walking from standing */
-        if (mode === 'on') { if (pulse < still[0] && (own != null || f.m != null || acc <= 12)) { slow ||= f.t - 2000; if (f.t - slow >= 7000 && f.t - stepT > 4000) { hold('auto', slow); stood = at; lead = 0; tell('auto', 'Paused.'); } } else slow = 0; }
+        if (mode === 'on') { if (pulse < still[0] && (own != null || f.m != null || acc <= 12)) { slow ||= f.t - 2000; if (f.t - slow >= 7000 && f.t - stepT > 4000 && !(heard && f.t - t0 < NEW)) { hold('auto', slow); stood = at; lead = 0; tell('auto', 'Paused.'); } } else slow = 0; }
         else if (pulse > still[1]) { lead += by || 0; if (++quick >= 2) { const from = stood, way = lead; go(Math.max(since, f.t - 3000)); if (!indoor) { anchor = from; ran = way; blind = by == null; } tell('auto', 'Resumed.'); } } else { quick = lead = 0; stood = at; }   // the first steps count from where someone stood
       }
       if (mode !== 'on' || indoor) return;
@@ -177,7 +178,7 @@ export function recorder({ type = 'run', kg = 70, unit = 'km', autoPause = true,
       const quiet = t - (stepT || t0), busy = more / (c > 60 ? c / 60 : running ? 2.6 : 1.7) * 1000;   // ms without news, and how much of that these steps took
       if (!indoor && !past && !feet && mode !== 'pause' && t - Math.max(seen, t0, woke) > DARK) toSteps(t, 'dark');
       if (autoPause && (indoor || feet)) {
-        const waited = mode === 'auto', calm = rate == null ? 6000 : 8000;
+        const waited = mode === 'auto', calm = rate == null ? 6000 : stepT ? 8000 : NEW;
         if (mode === 'on' && quiet > calm && quiet - busy > calm - 2000) { hold('auto', stepT || t0); if (!more) tell('auto', 'Paused.'); }
         if (mode === 'auto' && more) { go(Math.max(since, t - busy)); if (waited) tell('auto', 'Resumed.'); }
       } else if (autoPause && !past && mode === 'auto' && more) {   // the position says that someone stands, the steps that they walk

@@ -69,7 +69,7 @@ async function receive(request) {
 }
 
 /* written by tools/build_sw.mjs, do not edit */
-const VERSION = 'cd0d24c7ee';
+const VERSION = 'ef0873444e';
 const FILES = {
   'css/activity.css': 'QqJ/xHerJCuOC1fkF76Qowu10xm7/MYY5AEzxr/5EVI=',
   'css/add.css': 'WtYesciz7PRfvRhhrpAfS86F9tnQ5tD5T9fTN4FpPF0=',
@@ -144,7 +144,7 @@ const FILES = {
   'js/sheets/welcome.js': 'J0agXHX3Med2PkLM90+Y+LGPK/NklWQBV0aeApDyBek=',
   'js/steps.js': 'PgwOgzbgZJHdOV/n2WuZwrX8iFHKtNqxsNjROFsCJug=',
   'js/store.js': '5yBov21MTkdotbfH0jnAYVd+3wEamOlBhIkKKPamCSU=',
-  'js/track.js': 'ehDc2jwtjJWvqm+vf0GM6mqttjdd6/KTci1zqQQ3BWU=',
+  'js/track.js': 'Tx1eLFWxac4apRwqwPulzUX+hKe1Fe2xAxTKPp2597U=',
   'js/trust.js': 'mPPm2sFTfN/xZtJE3LcDtT/vVDEy5uux98cR3pASAqI=',
   'js/typed.js': 'tSl7QPz4C25QhXg2K9jtdeBmaPHzu3g068uBFC29YNs=',
   'js/ui.js': 'rt249wKfl2GyzG9MdIw2/QWr9FK62btBW4VKaN528FE=',
