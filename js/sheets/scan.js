@@ -6,7 +6,7 @@ import { Sheet } from '../sheet.js';
 import { IconBtn, Note, Seg, TextRow } from '../ui.js';
 import { byCode, myFoods } from '../foods.js';
 import { K, MIC, NAME, UNIT, at } from '../nutrition.js';
-import { cx, fmt } from '../util.js';
+import { cx, fmt, touched } from '../util.js';
 import { LABEL, barTrouble, doubt, fromFacts, readBar } from '../pack.js';
 import { barcodeReader, hasTorch, openCamera, readPhoto, setUp, watch } from '../barcode.js';
 import { openMyFood } from './index.js';
@@ -88,7 +88,7 @@ const TITLE = { type: 'Type the number', found: 'Compare with the pack' };
 const touch = () => matchMedia('(pointer: coarse)').matches;
 
 export function ScanSheet({ close }) {
-  const [now, set] = useState({ at: 'camera', bar: '' }), file = useRef(), alive = useRef(true), busy = useRef(false), { at: step, bar, got } = now;
+  const [now, set] = useState({ at: touched() ? 'camera' : 'tap', bar: '' }), file = useRef(), alive = useRef(true), busy = useRef(false), { at: step, bar, got } = now;
   useEffect(() => () => { alive.current = false; }, []);
   const go = (at, more) => { if (alive.current) set(s => ({ ...s, ...more, at })); };
 
@@ -108,6 +108,7 @@ export function ScanSheet({ close }) {
   const camera = ['Try the camera again', () => go('camera')], type = ['Type the number', () => go('type', { bar: '' })], add = ['Add from the pack', write], retry = ['Try again', () => find(bar)], scan = ['Scan again', () => go('camera')];
   const pick = [touch() ? 'Take a photo of the barcode' : 'Choose a photo of the barcode', () => file.current.click()];
   const STUCK = {
+    tap: ['Ready to scan', 'The camera starts when you tap, so no website can switch it on.', [['Start the camera', () => go('camera')], type]],
     refused: ['The camera is off', 'Allow it for this site in the browser’s settings, or go on without it.', [type, pick, camera]],
     missing: ['No camera found', 'Type the number under the bars, or use a photo of them.', [type, pick]],
     busy: ['The camera is not available', 'Another app may be using it. Close that app and try again, or go on without it.', [camera, type, pick]],

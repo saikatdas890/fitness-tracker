@@ -54,9 +54,10 @@ const COLUMN = {
   kcal: 'energy_kcal', p: 'protein_g', c: 'carbs_g', f: 'fat_g', fib: 'fibre_g', sug: 'sugars_g', sfa: 'saturated_fat_g', ca: 'calcium_mg', fe: 'iron_mg', mg: 'magnesium_mg', k: 'potassium_mg',
   na: 'sodium_mg', zn: 'zinc_mg', ph: 'phosphorus_mg', va: 'vitamin_a_ug', vc: 'vitamin_c_mg', fol: 'folate_ug', b1: 'thiamine_mg', b2: 'riboflavin_mg', b3: 'niacin_mg', b6: 'vitamin_b6_mg'
 };
-/* Text in a cell. A leading ' stops a spreadsheet from running a name such as "=1+1" as a formula. Some skip blanks and unseen characters before the sign, and take the wide signs of Asian keyboards too. */
-const FORMULA = /^(?:[\s\u200b-\u200f\u2060]*[=+\-@\uff1d\uff0b\uff0d\uff20]|[\t\r\n])/;
-export const cell = s => { s = String(s ?? ''); return `"${(FORMULA.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
+/* Text in a cell. A leading ' stops a spreadsheet from running a name such as "=1+1" as a formula. Some skip blanks and unseen characters before the sign, take the wide signs of Asian keyboards too,
+   or split lists at semicolons, where a new cell can begin in the middle of a name. */
+const FORMULA = /(^|[;\t\r\n])(?=[\s\u200b-\u200f\u2060]*[=+\-@\uff1d\uff0b\uff0d\uff20])|^(?=[\t\r\n])/g;
+export const cell = s => `"${String(s ?? '').replace(FORMULA, "$1'").replace(/"/g, '""')}"`;
 const lines = rows => rows.map(r => r.join(',')).join('\n');
 
 /* one line for each food in each meal, oldest first, with the nutrients in the amount that was eaten */

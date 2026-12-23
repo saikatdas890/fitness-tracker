@@ -81,7 +81,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     /// the share sheet, from which a file can be saved or sent. Resolves to whether something was done with it
     private func share(_ data: [String: Any]) async throws -> Bool {
         guard let name = data["name"] as? String, let text = data["data"] as? String, let bytes = Data(base64Encoded: text), let top = page?.window?.rootViewController else { throw Trouble("The file could not be made.") }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true), file = folder.appendingPathComponent(name.replacingOccurrences(of: "/", with: "-"))
+        let folder = Store.sharing.appendingPathComponent(UUID().uuidString, isDirectory: true), file = folder.appendingPathComponent(name.replacingOccurrences(of: "/", with: "-"))
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); try bytes.write(to: file)
         let sheet = UIActivityViewController(activityItems: [file], applicationActivities: nil)
         sheet.popoverPresentationController?.sourceView = page; sheet.popoverPresentationController?.sourceRect = CGRect(x: page?.bounds.midX ?? 0, y: page?.bounds.maxY ?? 0, width: 0, height: 0)

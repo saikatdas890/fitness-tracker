@@ -71,11 +71,13 @@ export function serving(text, grams) {
 }
 /* "70 g" or "6 x 30 g" -> one pack, when it is small enough to finish at once */
 function wholePack(quantity) {
-  const { g, ml } = weights(String(quantity ?? '').toLowerCase())[0] || {};
+  const { g, ml } = weights(words(quantity).toLowerCase())[0] || {};
   return g >= 1 && g <= 250 ? { u: ml ? 'pack' : 'packet', ug: round(g) } : null;
 }
 
 /* ---------- Open Food Facts ---------- */
+/* Anyone can write anything there. A quantity of a hundred thousand digits kept the patterns here busy for a minute, with the app frozen */
+const words = x => typeof x === 'string' || typeof x === 'number' ? String(x).slice(0, 200) : '';
 /* a number typed by a stranger, or null when it is missing or can't be true */
 function sane(x, max) {
   if (typeof x === 'string') x = /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(x.trim()) ? x.replace(/,/g, '') : x.trim().replace(',', '.');
@@ -103,7 +105,7 @@ function energy(get) {
 const ENTITY = { __proto__: null, amp: '&', quot: '"', apos: '’', lt: '<', gt: '>', nbsp: ' ' };
 /* product names arrive with HTML entities, stray spaces and capital letters */
 function tidy(s) {
-  s = String(s ?? '').replace(/&(#39|#x27);/gi, '’').replace(/&([a-z]+);/gi, (m, e) => ENTITY[e.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
+  s = words(s).replace(/&(#39|#x27);/gi, '’').replace(/&([a-z]+);/gi, (m, e) => ENTITY[e.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();
   if (/[a-z]/.test(s) || !/[A-Z]{4}/.test(s)) return s;
   return s.replace(/[A-Z]+/g, w => /[AEIOUY]/.test(w) ? w[0] + w.slice(1).toLowerCase() : w);   // "MTR RAVA IDLI" -> "MTR Rava Idli"
 }
@@ -115,7 +117,7 @@ function tidy(s) {
 export function fromFacts(json, bar) {
   const p = json?.product;
   if (!p || typeof p !== 'object' || !json.status || json.status === '0' || json.status === 'failure') return null;
-  const n = p.nutriments || {}, grams = weights(String(p.serving_size ?? '').toLowerCase())[0]?.g ?? sane(p.serving_quantity, 2000);
+  const n = p.nutriments || {}, grams = weights(words(p.serving_size).toLowerCase())[0]?.g ?? sane(p.serving_quantity, 2000);
   const get = (name, max) => {
     const whole = sane(n[name + '_100g'], max), one = sane(n[name + '_serving'], 1e6);
     return whole ?? (one != null && grams > 0 ? sane(one * 100 / grams, max) : null);
@@ -127,10 +129,10 @@ export function fromFacts(json, bar) {
   if (got.sfa > got.f + .5 && got.f != null) got.sfa = null;
   if (got.kcal === 0 && got.p * 4 + got.c * 4 + got.f * 9 > 20) got.kcal = null;   // a 0 that means "not filled in"
 
-  const has = K.filter(k => got[k] != null), name = tidy(p.product_name_en) || tidy(p.product_name), brand = tidy(String(p.brands ?? '').split(',')[0]);
+  const has = K.filter(k => got[k] != null), name = tidy(p.product_name_en) || tidy(p.product_name), brand = tidy(words(p.brands).split(',')[0]);
   if (!name && !brand && !has.length) return null;
   const v = K.map(k => got[k] == null ? 0 : round(got[k] * (THEIRS[k]?.[1] ?? 1)));
-  const all = weights(`${p.serving_size ?? ''} ${p.quantity ?? ''}`.toLowerCase());
+  const all = weights(`${words(p.serving_size)} ${words(p.quantity)}`.toLowerCase());
   return { food: { n: name, brand, bar: bar || readBar(p.code), ...portionOf(p), v, kind: 'pack', label: { per: 100, has } }, ready: !!name && got.kcal != null, drink: all.length > 0 && all.every(x => x.ml) };
 }
 /* the serving on the label, or else the whole pack. "100 g" only means that nobody filled it in */

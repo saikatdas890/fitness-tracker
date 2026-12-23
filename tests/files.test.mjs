@@ -90,7 +90,8 @@ test('text cells are quoted and can’t run as formulas', () => {
   assert.equal(cell('two\nlines'), '"two\nlines"');
   for (const bad of ['=HYPERLINK("http://x")', '+1', '-1', '@SUM(A1)', '\t=1', '\r=1']) assert.ok(cell(bad).startsWith(`"'${bad[0]}`), JSON.stringify(bad));
   for (const bad of [' =1+1', '\u00a0+1', '\n=1', '\ufeff-1', '\u200b@SUM(1)', '\uff1d1+1', '\uff0b1', '\uff0d1', '\uff20SUM(1)']) assert.ok(cell(bad).startsWith(`"'`), JSON.stringify(bad));
-  for (const good of ['Rice = lunch', ' Dal', 'आलू-मटर', '7-Up']) assert.equal(cell(good), `"${good}"`);
+  assert.equal(cell("Dal;=cmd|'/c calc'!A0; -2"), `"Dal;'=cmd|'/c calc'!A0;' -2"`, 'where lists are split at semicolons'); assert.equal(cell('Dal\t=1'), `"Dal\t'=1"`); assert.equal(cell('\tDal'), `"'\tDal"`);
+  for (const good of ['Rice = lunch', ' Dal', 'आलू-मटर', '7-Up', 'Rice; dal', 'Tea;\nmilk']) assert.equal(cell(good), `"${good}"`);
   assert.equal(cell(undefined), '""');
 });
 

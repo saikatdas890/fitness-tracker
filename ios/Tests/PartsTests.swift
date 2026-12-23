@@ -80,12 +80,16 @@ final class PartsTests: XCTestCase {
         for name in ["", ".", "..", "../Inbox", "a.json", "1-0001.json/.."] { Store.taken(name); XCTAssertEqual(Store.inbox().count, 1, "“\(name)” is no recording") }
         Store.taken(try XCTUnwrap(one["file"] as? String)); XCTAssertTrue(Store.inbox().isEmpty)
     }
+    func testNumbersThatAreNone() {
+        Store.clearEvents(); Store.add(["f", 1.0, Double.nan]); Store.add(["f", 1.0, Double.infinity]); XCTAssertTrue(Store.events().isEmpty); XCTAssertNil(Engine(["kg": Double.nan]))
+    }
     @MainActor func testDeletingEverythingLeavesNothing() throws {
         let keep = UserDefaults.standard, folder = Store.documents.appendingPathComponent("Backups", isDirectory: true)
+        try FileManager.default.createDirectory(at: Store.sharing, withIntermediateDirectories: true); try Data("x".utf8).write(to: Store.sharing.appendingPathComponent("runs.csv"))
         XCTAssertTrue(Store.put(["run": ["m": 1000], "track": NSNull()])); Store.add(["o", ["type": "run"]]); Store.backUp("{}"); keep.set([12.9, 77.5, 900.0], forKey: "rest"); keep.set(true, forKey: "health"); keep.set(82.0, forKey: "kg")
         XCTAssertFalse(Store.backups().isEmpty)
         try Store.forget()
-        XCTAssertTrue(Store.inbox().isEmpty); XCTAssertTrue(Store.events().isEmpty); XCTAssertTrue(Store.backups().isEmpty); XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+        XCTAssertTrue(Store.inbox().isEmpty); XCTAssertTrue(Store.events().isEmpty); XCTAssertTrue(Store.backups().isEmpty); XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path)); XCTAssertFalse(FileManager.default.fileExists(atPath: Store.sharing.path))
         for key in ["rest", "health", "kg", "auto"] { XCTAssertNil(keep.object(forKey: key), key) }
         XCTAssertTrue(Store.put(["run": ["m": 5]]), "and it can go on from there"); try Store.forget()
     }

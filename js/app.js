@@ -26,7 +26,7 @@ const spot = {};   // each tab keeps its place
 function route() {
   const h = location.hash.slice(1) || 'today';   // going back to where the app opened
   if (TABS.some(t => t[0] === h)) { if (h !== S.tab) { spot[S.tab] = scrollY; setTab(h); } return false; }
-  const act = { add: () => openAdd({}), photo: () => openAdd({ way: 'photo' }), scan: () => openAdd({ way: 'scan' }), water: () => openWater({ d: today() }), run: () => openRecord({ kind: 'run' }), walk: () => openRecord({ kind: 'walk' }), heart: () => openPulse({ measure: true }), shared: addShared }[h];
+  const act = { __proto__: null, add: () => openAdd({}), photo: () => openAdd({ way: 'photo' }), scan: () => openAdd({ way: 'scan' }), water: () => openWater({ d: today() }), run: () => openRecord({ kind: 'run' }), walk: () => openRecord({ kind: 'walk' }), heart: () => openPulse({ measure: true }), shared: addShared }[h];
   if (act) { const tab = /run|walk|heart/.test(h) ? 'activity' : 'today'; history.replaceState(null, '', '#' + tab); setTab(tab); act(); }
   return !!act;   // true when the address opened something straight away
 }

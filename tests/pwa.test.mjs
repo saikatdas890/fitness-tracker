@@ -52,6 +52,11 @@ test('shortcuts and shared photos open something', () => {
   for (const s of MANIFEST.shortcuts) assert.ok(known.includes(s.url.split('#')[1] + ':'), s.url);
   assert.ok(known.includes('shared:'));
 });
+test('a link from another website opens a screen, but doesn’t switch the camera on', async () => {
+  const { touched } = await import('../js/util.js'), real = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), when = userActivation => { Object.defineProperty(globalThis, 'navigator', { value: { userActivation }, configurable: true }); return touched(); };
+  try { assert.equal(when({ hasBeenActive: false }), false); assert.equal(when({ hasBeenActive: true }), true); assert.equal(when(undefined), true, 'an old browser can’t tell, and asks for the camera itself'); } finally { real ? Object.defineProperty(globalThis, 'navigator', real) : delete globalThis.navigator; }
+  assert.match(read('js/sheets/scan.js'), /at: touched\(\) \? 'camera' : 'tap'/); assert.match(read('js/sheets/pulse.js'), /measure && touched\(\) \? 'measure' : 'list'/); assert.match(APP, /const act = \{ __proto__: null,/, '#__proto__ is not a screen');
+});
 
 /* ---------- the service worker ---------- */
 const SITE = 'https://someone.github.io/fitness-tracker/', sha = text => createHash('sha256').update(text).digest('base64');

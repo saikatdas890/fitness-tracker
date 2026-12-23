@@ -226,3 +226,7 @@ test('a saved food keeps its label', () => {
   assert.deepEqual(cleanFood('my-2', { n: 'x', label: { per: '7', salt: 'yes', has: ['kcal', 'magic', 3] } }).label, { per: 1, salt: 1, has: ['kcal'] });
   assert.equal(cleanFood('my-3', { n: 'x' }).label, undefined);
 });
+test('very long texts, which anyone can write at Open Food Facts, don’t freeze the app', () => {
+  const long = '1'.repeat(3e5), t = performance.now(), { food } = fromFacts({ status: 1, product: { product_name: 'A&amp;B ' + 'x'.repeat(1e5), brands: ' '.repeat(3e5), quantity: long, serving_size: long, serving_quantity: long, nutriments: { 'energy-kcal_100g': 100, proteins_100g: long, carbohydrates_100g: { a: 1 } } } }, '8901234567890');
+  assert.ok(performance.now() - t < 500); assert.ok(food.n.startsWith('A&B x') && food.n.length <= 200); assert.equal(food.v[1], 0);
+});

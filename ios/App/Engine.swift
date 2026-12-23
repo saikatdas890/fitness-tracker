@@ -12,7 +12,7 @@ final class Engine {
     }()
 
     init?(_ options: [String: Any]) {
-        guard let js = JSContext() else { return nil }
+        guard JSONSerialization.isValidJSONObject(options), let js = JSContext() else { return nil }
         js.exceptionHandler = { _, error in note("engine: \(error?.toString() ?? "unknown")") }
         js.evaluateScript(Engine.code)
         js.evaluateScript("var make = o => recorder(JSON.parse(o)), drawing = e => sketch(e.points()), finish = (e, t) => JSON.stringify(e.end(t)), now = (e, t) => JSON.stringify(e.state(t)), words = e => e.take().map(x => x.text);")

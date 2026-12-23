@@ -3,7 +3,7 @@ import { html, useEffect, useRef, useState } from '../vendor/preact.js';
 import { useStore, pulses, addPulse, removePulse, restOf } from '../store.js';
 import { Icon, Section, Seg, Swipe, Row, Ring } from '../ui.js';
 import { Sheet, Done } from '../sheet.js';
-import { today, daysBack, fmt } from '../util.js';
+import { today, daysBack, fmt, touched } from '../util.js';
 import { pulseReader } from '../pulse.js';
 import { timeOf, dayOf } from '../move.js';
 import { shortDay } from '../activity.js';
@@ -47,7 +47,7 @@ function Measure({ onDone, onStop }) {
 
 export function PulseSheet({ measure, how }) {
   useStore();
-  const [at, setAt] = useState(measure ? 'measure' : 'list'), [bpm, setBpm] = useState(null), [when, setWhen] = useState(how || 'rest'), [pick, setPick] = useState(null), all = pulses(), days = daysBack(30), now = today(), points = days.map((d, i) => [i, restOf(d)]).filter(p => p[1]);
+  const [at, setAt] = useState(measure && touched() ? 'measure' : 'list'), [bpm, setBpm] = useState(null), [when, setWhen] = useState(how || 'rest'), [pick, setPick] = useState(null), all = pulses(), days = daysBack(30), now = today(), points = days.map((d, i) => [i, restOf(d)]).filter(p => p[1]);
   const save = async () => { await addPulse(bpm, when); if (live.phase === 'on') beat(bpm); setAt('list'); setBpm(null); };
   if (at === 'measure') return html`<${Sheet} title="Heart rate" left=${null}><${Measure} onDone=${n => { setBpm(n); setAt('done'); }} onStop=${() => setAt('list')} /></${Sheet}>`;
   if (at === 'done') return html`<${Sheet} title="Heart rate" left=${html`<button type="button" class="text-btn" onClick=${() => setAt('measure')}>Again</button>`} right=${html`<button type="button" class="text-btn strong" onClick=${save}>Save</button>`}>

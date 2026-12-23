@@ -42,7 +42,7 @@ enum Store {
     private static let current = own.appendingPathComponent("current.jsonl")
     private static var writer: FileHandle?
     static func add(_ event: [Any]) {
-        guard var line = try? JSONSerialization.data(withJSONObject: event) else { return }
+        guard JSONSerialization.isValidJSONObject(event), var line = try? JSONSerialization.data(withJSONObject: event) else { return }   // a number that is none would end the app here
         line.append(10)
         if writer == nil {
             if !FileManager.default.fileExists(atPath: current.path) { FileManager.default.createFile(atPath: current.path, contents: nil, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]) }
@@ -73,12 +73,15 @@ enum Store {
         return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
+    /// files on their way to another app, for as long as the share sheet is open
+    static let sharing = FileManager.default.temporaryDirectory.appendingPathComponent("Sharing", isDirectory: true)
+
     // MARK: delete everything
 
-    /// Recordings that nobody has taken yet, the one in progress, the backups and the settings. The screens delete their own records
+    /// Recordings that nobody has taken yet, the one in progress, the backups, shared files and the settings. The screens delete their own records
     static func forget() throws {
         clearEvents()
-        for folder in [waiting, documents.appendingPathComponent("Backups", isDirectory: true)] where FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+        for folder in [waiting, documents.appendingPathComponent("Backups", isDirectory: true), sharing] where FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
         for key in ["kg", "unit", "auto", "least", "looked", "rest", "health", "seen", "synced", "strap", "strapName"] { UserDefaults.standard.removeObject(forKey: key) }
     }
 }

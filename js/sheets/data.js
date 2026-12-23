@@ -26,7 +26,7 @@ export const FilePick = ({ class: c, onFile, children }) => html`<label class=${
 
 /* Shows what is in a chosen file and restores it. Resolves to true once that is done, with every sheet closed. */
 export async function restoreFrom(file) {
-  let found; try { found = readBackup(await file.text()); } catch (e) { await alertBox({ title: 'This file can’t be restored', message: e.message }); return false; }
+  let found; try { if (file.size > 3e8) throw new Error('This file is far too big for a backup.'); found = readBackup(await file.text()); } catch (e) { await alertBox({ title: 'This file can’t be restored', message: e.message }); return false; }
   if (S.demo) leaveDemo();
   if (!await openSheet(RestoreSheet, { found })) return false;
   closeSheets(); toast('Backup restored'); return true;
