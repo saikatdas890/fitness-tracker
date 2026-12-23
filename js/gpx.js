@@ -3,8 +3,9 @@
 import { xml } from './trust.js';
 
 const num = x => { const n = parseFloat(x); return Number.isFinite(n) ? n : undefined; };
-/* What is too much for a run or a walk: bytes, also once unpacked, points, which are more than two days at one a second, and activities in one file */
-export const BIG = 6e7; const POINTS = 2e5, MANY = 500, large = () => new Error('This file is too large to be a run or a walk.'), damaged = () => new Error('This file is damaged, so it can’t be read.');
+/* What is too much for a run or a walk: bytes, also once unpacked, points, which are more than two days at one a second, and activities in one file.
+   ALL: points and other records in a whole file, which is eleven days at one a second */
+export const BIG = 6e7; const POINTS = 2e5, MANY = 500, ALL = 1e6, large = () => new Error('This file is too large to be a run or a walk.'), damaged = () => new Error('This file is damaged, so it can’t be read.');
 /* A file can say anything. Values that can't be true count as missing */
 const within = (x, lo, hi) => x >= lo && x <= hi ? x : undefined;
 function sound(r) { const lat = within(r.lat, -90, 90), lng = within(r.lng, -180, 180), here = lat != null && lng != null; return { ...r, t: within(r.t, 1e11, Date.now() + 1728e5), lat: here ? lat : undefined, lng: here ? lng : undefined, alt: within(r.alt, -1000, 10000), m: within(r.m, 0, 1e6), hr: within(r.hr, 25, 250), cad: within(r.cad, 1, 500) }; }
@@ -15,14 +16,15 @@ const kind = s => WALK.test(s) ? 'walk' : RUN.test(s) ? 'run' : OTHER.test(s) ? 
 const all = (el, tag) => [...el.getElementsByTagNameNS('*', tag)], one = (el, tag) => all(el, tag)[0]?.textContent?.trim();
 export function readXml(text) {
   const doc = xml(text); if (doc.getElementsByTagName('parsererror').length) throw damaged();
-  const root = doc.documentElement.localName.toLowerCase();
-  if (root === 'gpx') return all(doc, 'trk').slice(0, MANY).map(trk => ({
+  /* counted before any is read: tracks inside one another would bring the same points again and again */
+  let left = ALL; const root = doc.documentElement.localName.toLowerCase(), found = (what, tag) => all(doc, what).slice(0, MANY).map(el => { const list = all(el, tag); if ((left -= list.length) < 0) throw large(); return [el, list.slice(0, POINTS)]; });
+  if (root === 'gpx') return found('trk', 'trkpt').map(([trk, points]) => ({
     name: [...trk.children].find(e => e.localName === 'name')?.textContent.trim() || '', type: kind([...trk.children].find(e => e.localName === 'type')?.textContent || ''),
-    rows: all(trk, 'trkpt').slice(0, POINTS).map(p => ({ t: Date.parse(one(p, 'time')), lat: num(p.getAttribute('lat')), lng: num(p.getAttribute('lon')), alt: num(one(p, 'ele')), hr: num(one(p, 'hr')), cad: num(one(p, 'cad')) }))
+    rows: points.map(p => ({ t: Date.parse(one(p, 'time')), lat: num(p.getAttribute('lat')), lng: num(p.getAttribute('lon')), alt: num(one(p, 'ele')), hr: num(one(p, 'hr')), cad: num(one(p, 'cad')) }))
   }));
-  if (root === 'trainingcenterdatabase') return all(doc, 'Activity').slice(0, MANY).map(a => ({
+  if (root === 'trainingcenterdatabase') return found('Activity', 'Trackpoint').map(([a, points]) => ({
     name: '', type: kind(a.getAttribute('Sport') || ''),
-    rows: all(a, 'Trackpoint').slice(0, POINTS).map(p => ({ t: Date.parse(one(p, 'Time')), lat: num(one(p, 'LatitudeDegrees')), lng: num(one(p, 'LongitudeDegrees')), alt: num(one(p, 'AltitudeMeters')), m: num(one(p, 'DistanceMeters')), hr: num(all(p, 'HeartRateBpm')[0]?.textContent), cad: num(one(p, 'Cadence') ?? one(p, 'RunCadence')) }))
+    rows: points.map(p => ({ t: Date.parse(one(p, 'Time')), lat: num(one(p, 'LatitudeDegrees')), lng: num(one(p, 'LongitudeDegrees')), alt: num(one(p, 'AltitudeMeters')), m: num(one(p, 'DistanceMeters')), hr: num(all(p, 'HeartRateBpm')[0]?.textContent), cad: num(one(p, 'Cadence') ?? one(p, 'RunCadence')) }))
   }));
   throw new Error('This isn’t an activity file. GPX, TCX and FIT files can be read.');
 }
@@ -31,11 +33,11 @@ export function readXml(text) {
 const EPOCH = 631065600000, TURN = 180 / 2 ** 31;   // FIT counts seconds from the end of 1989, and angles in parts of a turn
 const TYPES = { 0: ['getUint8', 1, 255], 1: ['getInt8', 1, 127], 2: ['getUint8', 1, 255], 3: ['getInt16', 2, 32767], 4: ['getUint16', 2, 65535], 5: ['getInt32', 4, 2147483647], 6: ['getUint32', 4, 4294967295], 10: ['getUint8', 1, 0], 11: ['getUint16', 2, 0], 12: ['getUint32', 4, 0] };
 export function readFit(buf) {
-  const v = new DataView(buf), rows = [], defs = {}; let at = v.getUint8(0), sport = 0, clock = 0; const end = Math.min(at + v.getUint32(4, true), buf.byteLength);
+  const v = new DataView(buf), rows = [], defs = {}; let at = v.getUint8(0), sport = 0, clock = 0, seen = 0; const end = Math.min(at + v.getUint32(4, true), buf.byteLength);
   const read = (def, base) => {
     const out = {}; let p = base; for (const [id, size, type] of def.fields) { const T = TYPES[type & 31]; if (T && size === T[1]) { const x = v[T[0]](p, def.little); if (x !== T[2]) out[id] = x; } p += size; } return out;
   };
-  while (at < end) {
+  while (at < end && seen++ < ALL) {   // a watch writes a few records a second. Made up, one can be a single byte and ask for hundreds of values
     const head = v.getUint8(at++);
     if (!(head & 0x80) && head & 0x40) {   // describes the records that follow
       const little = v.getUint8(at + 1) === 0, global = v.getUint16(at + 2, little), n = v.getUint8(at + 4), fields = []; at += 5; let size = 0;
