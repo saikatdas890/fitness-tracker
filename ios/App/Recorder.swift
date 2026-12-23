@@ -124,7 +124,7 @@ final class Recorder: NSObject {
         began = moment; self.known = known ?? moment
         if counter.works {
             counter.follow(from: moment) { news in
-                let now = Date(); if self.indoor, self.asking != nil || now.timeIntervalSince(self.known) > 60 { self.askForSteps(now) } else { self.count(news, at: now) }
+                let now = Date(); if self.onFoot, self.asking != nil || now.timeIntervalSince(self.known) > 60 { self.askForSteps(now) } else { self.count(news, at: now) }
             }
         }
         if !indoor, CMAltimeter.isRelativeAltitudeAvailable() {
@@ -154,11 +154,13 @@ final class Recorder: NSObject {
         var event: [Any] = ["s", moment.ms, news.count]; if let metres = news.metres { event.append(metres) }
         known = max(known, moment); play(event)
     }
-    /// Indoors the steps are all there is, and the phone only speaks up about new ones. So when it has been quiet it is asked, and that is how standing still is noticed.
+    /// the steps give the distance: indoors, and outdoors while the position is missing or too rough
+    private var onFoot: Bool { indoor || numbers["feet"] as? Bool == true }
+    /// Then the steps are all there is, and the phone only speaks up about new ones. So when it has been quiet it is asked, and that is how standing still is noticed.
     /// After a while with the phone locked, when iOS had put this app to sleep or closed it, it tells what happened in pieces of 20 seconds.
     private func askForSteps(_ now: Date) {
         let quiet = now.timeIntervalSince(known), from = known, pieces = quiet > 60 ? min(Int(quiet / 20), 1080) : 1
-        guard indoor, asking == nil, quiet > 5, counter.works else { return }
+        guard onFoot, asking == nil, quiet > 5, counter.works else { return }
         late = pieces > 1
         asking = Task {
             for i in 1...pieces {
@@ -175,7 +177,7 @@ final class Recorder: NSObject {
     }
     /// before anything that ends or interrupts it: the steps up to now
     private func caughtUp() async {
-        guard phase == .on, indoor else { return }
+        guard phase == .on, onFoot else { return }
         askForSteps(Date()); await asking?.value
     }
     /// a heart rate from a strap
@@ -188,7 +190,7 @@ final class Recorder: NSObject {
         if !late { let words = engine.words(); if speaks && !bySelf { voice.say(words) } }
         if now.timeIntervalSince(drawn) > 4 { drawn = now; line = engine.drawing(); if !bySelf { live.update(numbers, unit: unit) } }
         tell(); askForSteps(now)
-        let sure = !indoor || (asking == nil && now.timeIntervalSince(known) < 8)   // steps that it doesn't know about yet may say otherwise
+        let sure = !onFoot || (asking == nil && now.timeIntervalSince(known) < 8)   // steps that it doesn't know about yet may say otherwise
         if sure, let still = standing(numbers, over: bySelf ? 300 : 900) { Task { await end(at: now.addingTimeInterval(-still)) } }
     }
     /// how long someone has been standing, if that is longer than so many seconds

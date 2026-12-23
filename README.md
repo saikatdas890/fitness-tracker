@@ -12,8 +12,9 @@ It grew out of [Calorie Tracker](https://github.com/saikatdas890/calorie-tracker
 
 - Records runs and walks: distance, time, pace, climb, calories, splits and the route on a map
 - Starts by itself when you set off, pauses when you stand still, and speaks your time at every kilometre
+- Counts your steps where the position is weak, such as in a building or a tunnel
 - Shows splits, charts of pace, height and heart rate, zones, your bests, and how each week went
-- Reads your heart rate from a fingertip on the camera
+- Reads your heart rate from a fingertip on the camera, or lets you tap along with your pulse
 - Imports GPX, TCX and FIT files from Strava, Garmin and others, and exports GPX
 - Logs meals from a photo, a description, a search over 1,200 foods and dishes, or the barcode on a pack
 - Adds what you burned to the day's calories, and compares meals with the ICMR-NIN 2020 allowances
@@ -37,14 +38,21 @@ It grew out of [Calorie Tracker](https://github.com/saikatdas890/calorie-tracker
 - **iPhone:** open the site in Safari, tap **Share**, then **Add to Home Screen**. The app on the Home Screen keeps its own data, apart from Safari.
 - **Android:** open the site in Chrome, then **Settings > Install the app** in the app.
 
+The first time, the phone asks about your location, and on an iPhone also about motion and the camera. Allow motion, or steps can't be counted. If you said no by accident:
+
+- **Motion:** close Safari completely, open the app again and tap **Allow** when you start.
+- **Camera:** tap **Try again** in the app. If the iPhone doesn't ask, open **Settings > Apps > Safari > Camera** and choose **Ask**.
+- **Location:** open **Settings > Privacy & Security > Location Services > Safari Websites**, and turn on **Precise Location**.
+
 While it records, keep it on screen. It stops the screen from turning off by itself, and the lock button gives you a black screen that ignores your pocket.
 
 ## How it measures
 
 - **Distance** combines the positions of the phone with the speed it measures from the satellites. In simulated runs it was within 1% under an open sky and within 2% between tall buildings. Real streets can be worse.
-- **Indoors**, distance comes from counted steps, so it is a rough guide. In the iPhone app the numbers wait while the phone is locked, and catch up when you open it.
+- **Where the position is weak**, distance comes from your steps, and the position takes over again when it is good. The step counter was checked with recordings from the phones of real people: it found 99% of the steps of 24 people who walked and jogged with an iPhone in the pocket, and none while they sat or stood. How long a step is differs from person to person, so at first the distance can be off by 10% or more. After a few hundred metres outdoors the app knows your own steps, and uses that.
+- **Indoors** uses steps only. In the iPhone app the numbers wait while the phone is locked, and catch up when you open it.
 - **Calories** follow the ACSM equations for walking and running, corrected for slopes, and leave out what your body burns at rest.
-- **Heart rate from the camera** looks for the beat in the colour of a fingertip. It shows a number only when several looks agree. It is an estimate for your own interest, not a medical reading.
+- **Heart rate from the camera** looks for the beat in the colour of a fingertip. It shows a number only when several looks agree. In 105 readings from recordings of 13 people who wore a chest strap, half were within 1.5 beats a minute of it, and nine out of ten within 4. It is an estimate for your own interest, not a medical reading.
 - **Zones** use a highest heart rate of 208 minus 0.7 times your age, unless you set your own.
 
 ## Where your data is kept
@@ -93,9 +101,19 @@ Choose who reads them in the app under **Settings > Photo reading**.
 | Dishes | Suggests up to 8, you tap the right ones | Names them | Names them |
 | Portions | Your usual amount or one serving, which you adjust | Estimated from the photo | Estimated from the photo |
 
-Keys are kept on the device and sent only to the company they belong to. Never commit a key to this repository. All GitHub Pages sites under one username share a web address, so any page there can read a stored key. Use a separate key, and give a paid one a low spending limit.
+Keys are encrypted on the device and sent only to the company they belong to. In the browser the lock for them can't be copied out, and in the iPhone app they are in the Keychain. They are never part of a backup. Never commit a key to this repository. All GitHub Pages sites under one username share a web address, so a page there that someone tampered with could still use a stored key. Use a separate key, and give a paid one a low spending limit.
 
 The reader on the device is described in the [Calorie Tracker readme](https://github.com/saikatdas890/calorie-tracker#how-well-the-on-device-reader-does).
+
+## What keeps it safe
+
+- The page may only run its own files, and only talk to the services named above. Code that is slipped in is refused, even if it finds its way into the page.
+- No program comes from another website. Everything in `vendor/` is a copy that is identical to the published one.
+- Another website can't show the app inside its own page, switch on the camera with a link, fill its storage, or have a photo read with your key: those wait for your tap.
+- Files from other apps and backups are checked for size and for values that can't be true, so a damaged or malicious one is turned down and doesn't freeze the app.
+- Links open without telling the other site where you came from, and texts in exported CSV files can't turn into formulas.
+
+`tests/safety.test.mjs` checks these on every change.
 
 ## Files
 
@@ -106,7 +124,8 @@ The reader on the device is described in the [Calorie Tracker readme](https://gi
 | `js/views/`, `js/sheets/` | The four tabs, and everything that opens on top of them |
 | `js/track.js` | Turns positions into a run: distance, pace, stops, climb, splits, calories. Also runs inside the iPhone app |
 | `js/live.js`, `js/steps.js`, `js/phone.js` | The recording in progress, counting steps, and the bridge to the iPhone app |
-| `js/pulse.js` | Heart rate from the colour of a fingertip |
+| `js/pulse.js`, `js/lens.js` | Heart rate from the colour of a fingertip, and opening the camera for it |
+| `js/trust.js` | The only place from which programs, workers and XML may come |
 | `js/move.js`, `js/map.js`, `js/gpx.js` | Words and numbers about activities, the map, activity files |
 | `js/store.js`, `js/disk.js`, `js/model.js` | What is saved, where, and the checks it passes |
 | `js/foods.js`, `js/nutrition.js`, `js/ideas.js`, `js/insights.js` | Food table and search, targets, suggestions, trends |
@@ -122,6 +141,7 @@ Scripts in `tools/` write `sw.js`, `js/icons.js`, `icon*`, `screenshots/` and `f
 ## Sources
 
 - Energy: American College of Sports Medicine, metabolic equations for walking and running. Slopes: Minetti AE and others, *Energy cost of walking and running at extreme uphill and downhill slopes*, J Appl Physiol 2002. Highest heart rate: Tanaka H and others, *Age-predicted maximal heart rate revisited*, J Am Coll Cardiol 2001.
+- Checks with real people: steps with [MotionSense](https://github.com/mmalekzadeh/motion-sense) (Malekzadeh M and others, *Mobile Sensor Data Anonymization*, IoTDI 2019) and [StrideLengthEstimation](https://github.com/Archeries/StrideLengthEstimation) (Chinese Academy of Sciences, 2018), which also gives the length of a step; heart rate with the [Welltory PPG dataset](https://github.com/Welltory/welltory-ppg-dataset) (Neshitov A and others, Sensors 2021, [doi:10.3390/s21206798](https://doi.org/10.3390/s21206798)). None of their recordings are in this repository.
 - Maps: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
 - Dishes: [Indian Nutrient Databank](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-). Vijayakumar A, Dubasi HB, Awasthi A, Jaacks LM, Current Developments in Nutrition, 2024. [doi:10.1016/j.cdnut.2024.103790](https://doi.org/10.1016/j.cdnut.2024.103790)
 - Raw foods: Longvah T and others, *Indian Food Composition Tables 2017*, National Institute of Nutrition, ICMR. A few staples: UK CoFID. Dishes INDB lacks are calculated here from typical recipes.

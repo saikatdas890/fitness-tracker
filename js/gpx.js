@@ -1,21 +1,28 @@
-/* Activity files from other apps and watches: GPX, TCX and FIT in, GPX out. Pure apart from DOMParser.
+/* Activity files from other apps and watches: GPX, TCX and FIT in, GPX out. Pure apart from reading XML, which needs a browser.
    readFile(bytes, name) resolves to [{ type, name, rows: [{ t, lat, lng, alt, m, hr, cad }] }] and throws an Error that can be shown as it is. */
+import { xml } from './trust.js';
+
 const num = x => { const n = parseFloat(x); return Number.isFinite(n) ? n : undefined; };
+/* What is too much for a run or a walk: bytes, also once unpacked, points, which are more than two days at one a second, and activities in one file */
+export const BIG = 6e7; const POINTS = 2e5, MANY = 500, large = () => new Error('This file is too large to be a run or a walk.'), damaged = () => new Error('This file is damaged, so it can’t be read.');
+/* A file can say anything. Values that can't be true count as missing */
+const within = (x, lo, hi) => x >= lo && x <= hi ? x : undefined;
+function sound(r) { const lat = within(r.lat, -90, 90), lng = within(r.lng, -180, 180), here = lat != null && lng != null; return { ...r, t: within(r.t, 1e11, Date.now() + 1728e5), lat: here ? lat : undefined, lng: here ? lng : undefined, alt: within(r.alt, -1000, 10000), m: within(r.m, 0, 1e6), hr: within(r.hr, 25, 250), cad: within(r.cad, 1, 500) }; }
 const WALK = /walk|hik|wander|spazier/i, RUN = /run|jog|lauf|treadmill/i, OTHER = /cycl|bik|ride|swim|row|ski|yoga|strength/i;
 const kind = s => WALK.test(s) ? 'walk' : RUN.test(s) ? 'run' : OTHER.test(s) ? 'other' : '';
 
 /* ---------- XML: GPX and TCX ---------- */
 const all = (el, tag) => [...el.getElementsByTagNameNS('*', tag)], one = (el, tag) => all(el, tag)[0]?.textContent?.trim();
 export function readXml(text) {
-  const doc = new DOMParser().parseFromString(text, 'text/xml'); if (doc.getElementsByTagName('parsererror').length) throw new Error('This file is damaged, so it can’t be read.');
+  const doc = xml(text); if (doc.getElementsByTagName('parsererror').length) throw damaged();
   const root = doc.documentElement.localName.toLowerCase();
-  if (root === 'gpx') return all(doc, 'trk').map(trk => ({
+  if (root === 'gpx') return all(doc, 'trk').slice(0, MANY).map(trk => ({
     name: [...trk.children].find(e => e.localName === 'name')?.textContent.trim() || '', type: kind([...trk.children].find(e => e.localName === 'type')?.textContent || ''),
-    rows: all(trk, 'trkpt').map(p => ({ t: Date.parse(one(p, 'time')), lat: num(p.getAttribute('lat')), lng: num(p.getAttribute('lon')), alt: num(one(p, 'ele')), hr: num(one(p, 'hr')), cad: num(one(p, 'cad')) }))
+    rows: all(trk, 'trkpt').slice(0, POINTS).map(p => ({ t: Date.parse(one(p, 'time')), lat: num(p.getAttribute('lat')), lng: num(p.getAttribute('lon')), alt: num(one(p, 'ele')), hr: num(one(p, 'hr')), cad: num(one(p, 'cad')) }))
   }));
-  if (root === 'trainingcenterdatabase') return all(doc, 'Activity').map(a => ({
+  if (root === 'trainingcenterdatabase') return all(doc, 'Activity').slice(0, MANY).map(a => ({
     name: '', type: kind(a.getAttribute('Sport') || ''),
-    rows: all(a, 'Trackpoint').map(p => ({ t: Date.parse(one(p, 'Time')), lat: num(one(p, 'LatitudeDegrees')), lng: num(one(p, 'LongitudeDegrees')), alt: num(one(p, 'AltitudeMeters')), m: num(one(p, 'DistanceMeters')), hr: num(all(p, 'HeartRateBpm')[0]?.textContent), cad: num(one(p, 'Cadence') ?? one(p, 'RunCadence')) }))
+    rows: all(a, 'Trackpoint').slice(0, POINTS).map(p => ({ t: Date.parse(one(p, 'Time')), lat: num(one(p, 'LatitudeDegrees')), lng: num(one(p, 'LongitudeDegrees')), alt: num(one(p, 'AltitudeMeters')), m: num(one(p, 'DistanceMeters')), hr: num(all(p, 'HeartRateBpm')[0]?.textContent), cad: num(one(p, 'Cadence') ?? one(p, 'RunCadence')) }))
   }));
   throw new Error('This isn’t an activity file. GPX, TCX and FIT files can be read.');
 }
@@ -36,24 +43,30 @@ export function readFit(buf) {
       if (head & 0x20) { const k = v.getUint8(at++); for (let i = 0; i < k; i++, at += 3) size += v.getUint8(at + 1); }
       defs[head & 15] = { little, global, fields, size }; continue;
     }
-    const def = defs[head & 0x80 ? (head >> 5) & 3 : head & 15]; if (!def) throw new Error('This file is damaged, so it can’t be read.');
+    const def = defs[head & 0x80 ? (head >> 5) & 3 : head & 15]; if (!def) throw damaged();
     const x = read(def, at); at += def.size; if (x[253]) clock = x[253]; if (head & 0x80) { const o = head & 31; clock += (o - (clock & 31) + 32) & 31; }
-    if (def.global === 20) { const high = x[78] ?? x[2]; rows.push({ t: clock * 1000 + EPOCH, lat: x[0] != null ? x[0] * TURN : undefined, lng: x[1] != null ? x[1] * TURN : undefined, alt: high != null ? high / 5 - 500 : undefined, m: x[5] != null ? x[5] / 100 : undefined, hr: x[3], cad: x[4] }); }
+    if (def.global === 20 && rows.length < POINTS) { const high = x[78] ?? x[2]; rows.push({ t: clock * 1000 + EPOCH, lat: x[0] != null ? x[0] * TURN : undefined, lng: x[1] != null ? x[1] * TURN : undefined, alt: high != null ? high / 5 - 500 : undefined, m: x[5] != null ? x[5] / 100 : undefined, hr: x[3], cad: x[4] }); }
     if ((def.global === 12 && x[0] != null) || (def.global === 18 && x[5] != null)) sport = def.global === 12 ? x[0] : x[5];
   }
   return [{ name: '', type: { 1: 'run', 11: 'walk', 17: 'walk' }[sport] || (sport ? 'other' : ''), rows }];
 }
 
 /* ---------- any of them ---------- */
+/* Strava packs its exports. A few KB can unpack to more than a phone can hold, so it stops when it gets too much */
+async function unpacked(b) {
+  const from = new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await from.read().catch(() => { throw damaged(); }); if (done) break; n += value.length; if (n > BIG) { from.cancel().catch(() => {}); throw large(); } parts.push(value); }
+  return new Uint8Array(await new Blob(parts).arrayBuffer());
+}
 export async function readFile(bytes, name = '') {
-  let b = new Uint8Array(bytes); if (b[0] === 0x1f && b[1] === 0x8b) b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());   // Strava packs its exports
-  const fit = String.fromCharCode(...b.slice(8, 12)) === '.FIT', found = fit ? readFit(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)) : readXml(new TextDecoder().decode(b).trim());
-  const out = found.map(x => ({ ...x, rows: x.rows.filter(r => r.t > 0 && (r.lat != null || r.m != null)).sort((a, c) => a.t - c.t) })).filter(x => x.rows.length > 1);
+  if (bytes.byteLength > BIG) throw large(); let b = new Uint8Array(bytes); if (b[0] === 0x1f && b[1] === 0x8b) b = await unpacked(b);
+  const fit = String.fromCharCode(...b.slice(8, 12)) === '.FIT'; let found; try { found = fit ? readFit(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength)) : readXml(new TextDecoder().decode(b).trim()); } catch (e) { throw e instanceof RangeError ? damaged() : e; }   // a FIT file that ends too early
+  const out = found.map(x => ({ ...x, rows: x.rows.map(sound).filter(r => r.t && (r.lat != null || r.m != null)).sort((a, c) => a.t - c.t) })).filter(x => x.rows.length > 1);
   if (!out.length) throw new Error(`${name ? `“${name}” has` : 'This file has'} no times or positions in it, so there is nothing to show.`); return out;
 }
 
 /* ---------- out ---------- */
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s).replace(/[\0-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));   // XML has no place for control characters
 /* rows: from unpack() in track.js. Other apps, Strava among them, read this */
 export function toGpx(run, title, rows) {
   let open = false; const parts = [];

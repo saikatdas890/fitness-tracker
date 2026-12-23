@@ -437,3 +437,5 @@ h1:focus-visible, .sheet-bar h2:focus-visible, .sheet-bar span:focus-visible { o
 @media (min-width: 1000px) { .strip { left: calc(50% + 130px); bottom: 24px; } }
 .strip button { flex: none; position: relative; padding: 0 0 0 10px; text-decoration: underline; text-underline-offset: 3px; }
 .strip button::after { content: ""; position: absolute; inset: -12px -14px; }
+
+noscript p { padding: 24px; }

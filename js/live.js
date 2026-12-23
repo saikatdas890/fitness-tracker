@@ -5,8 +5,9 @@
                   'wait'   starts by itself once the person moves
                   'on'     recording; live.st has the numbers, see state() in track.js
      live.trouble 'denied' | 'none' | '' why there is no position
+     live.motion  'on'  steps are counted from the shaking of the phone; 'denied' it was not allowed; 'ask' it takes a tap; '' not tried, or there is none
 
-   In a browser this page listens to the phone's position itself, which only works while it is on screen: the screen is kept on, and every few seconds
+   In a browser this page listens to the phone's position and counts its steps itself, which only works while it is on screen: the screen is kept on, and every few seconds
    what was seen is put on disk, so a recording survives a closed browser. In the iPhone app the phone records, see phone.js, and this only shows it. */
 import { useEffect, useState } from './vendor/preact.js';
 import { S, saveRun, saveProf, patchDay, trackOf, lastWeight, log, twin } from './store.js';
@@ -15,20 +16,23 @@ import { stepCounter } from './steps.js';
 import { phone } from './phone.js';
 import { toast } from './notify.js';
 import { timeOf, spell } from './move.js';
+import { clamp } from './util.js';
 import { fromHealth, fromSteps, withBeats } from './health.js';
 
-export const live = { phase: 'off', kind: 'run', indoor: false, goal: null, fix: null, trouble: '', st: null, away: 0, awake: null, strap: '' };   // away: seconds the page was out of sight; awake: whether the screen stays on
+export const live = { phase: 'off', kind: 'run', indoor: false, goal: null, fix: null, trouble: '', motion: '', st: null, away: 0, awake: null, strap: '' };   // away: seconds the page was out of sight; awake: whether the screen stays on
 const watchers = new Set(), tell = () => { for (const f of [...watchers]) f(); };
 export function useLive() { const [, turn] = useState(0); useEffect(() => { const f = () => turn(n => n + 1); watchers.add(f); return () => watchers.delete(f); }, []); return live; }
 export const busy = () => live.phase === 'on' || live.phase === 'wait';
 
 const IDLE = 15 * 60, MOVES = { run: 1.2, walk: .7 };   // seconds of standing after which a recording ends by itself; m/s that count as setting off
-const speaks = () => S.prof.say !== 0, options = () => ({ type: live.kind, kg: lastWeight() || 70, unit: S.prof.unit || 'km', autoPause: S.prof.still !== 0, goal: live.goal, indoor: live.indoor, say: speaks() });
+const speaks = () => S.prof.say !== 0, options = () => ({ type: live.kind, kg: lastWeight() || 70, unit: S.prof.unit || 'km', autoPause: S.prof.still !== 0, goal: live.goal, indoor: live.indoor, say: speaks(), reach: reachOf(live.kind) });
+/* how long someone's steps are compared with most people's: as measured on the way outdoors, or else as long as they are tall */
+const reachOf = kind => S.prof.reach?.[kind] || (S.prof.ht ? clamp(S.prof.ht / 170, .8, 1.25) : 1);
 
 /* ---------- in the browser ---------- */
-let engine = null, line = '', drawn = 0, fresh = [], saved = 0, watch = 0, timer = 0, screen_ = null, hidden = 0, free = null, wake = [], counter = null, shaken = 0;
+let engine = null, line = '', drawn = 0, fresh = [], saved = 0, watch = 0, timer = 0, screen_ = null, hidden = 0, free = null, wake = [], counter = null, shaken = 0, zero = 0;   // zero: steps on the counter when the recording began
 /* everything that happens is a small list, [what, ms, ...], so that it can be saved and played again */
-const DO = { b: t => engine.begin(t), f: (t, lat, lng, acc, alt, altAcc, speed) => engine.fix({ t, lat, lng, acc, alt, altAcc, speed }), s: (t, n) => engine.steps(n, t), h: (t, bpm) => engine.heart(bpm, t), p: t => engine.pause(t), r: t => engine.resume(t) };
+const DO = { b: t => engine.begin(t), f: (t, lat, lng, acc, alt, altAcc, speed) => engine.fix({ t, lat, lng, acc, alt, altAcc, speed }), s: (t, n, m, rate) => engine.steps(n, t, m ?? undefined, rate), h: (t, bpm) => engine.heart(bpm, t), p: t => engine.pause(t), r: t => engine.resume(t) };
 const act = e => { DO[e[0]](...e.slice(1)); fresh.push(e); };
 const flush = () => { if (!fresh.length) return; const part = fresh; fresh = []; saved = Date.now(); log.add(part).catch(e => { console.error(e); fresh = [...part, ...fresh]; }); };
 
@@ -57,12 +61,20 @@ function lost(e) { live.trouble = e.code === 1 ? 'denied' : live.fix && Date.now
 function look() { if (watch || live.indoor) return; if (!navigator.geolocation) { live.trouble = 'none'; return; } watch = navigator.geolocation.watchPosition(heard, lost, { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }); }
 const unlook = () => { if (watch) navigator.geolocation.clearWatch(watch); watch = 0; };
 
-const shake = e => { const a = e.accelerationIncludingGravity; if (a?.x == null) return; const n = counter.add(a.x, a.y, a.z, Date.now()); if (Date.now() - shaken > 2000) { shaken = Date.now(); if (live.phase === 'on') act(['s', shaken, n]); } };
-/* iPhones only ask when it follows a tap. Resolves to whether steps can be counted */
-async function feel() {
-  if (!globalThis.DeviceMotionEvent) return false; try { if (DeviceMotionEvent.requestPermission && await DeviceMotionEvent.requestPermission() !== 'granted') return false; } catch { return false; }
-  counter = stepCounter(); addEventListener('devicemotion', shake); return true;
+/* The phone is shaken by each step. Every two seconds the recording hears how many there were, also when there were none */
+function shake(e) {
+  const a = e.accelerationIncludingGravity; if (a?.x == null) return; const n = counter.add(a.x, a.y, a.z, performance.now()), now = Date.now(); if (now - shaken < 2000) return; shaken = now;
+  if (live.phase === 'on') act(['s', now, n - zero, null, counter.rate]);
+  else if (live.phase === 'wait' && n - zero >= 8 && counter.rate) { const from = zero; go(now - (n - zero) / counter.rate * 60000); zero = from; act(['s', now, n - zero, null, counter.rate]); tick(); }   // where no position can tell that someone set off
 }
+/* Starts counting steps. iPhones ask whether a website may feel the motion, and only when it follows a tap; until Safari is closed they remember the answer. Resolves to whether it works */
+export async function feel() {
+  if (counter) return true; if (!globalThis.DeviceMotionEvent) return false;
+  try { live.motion = DeviceMotionEvent.requestPermission && await DeviceMotionEvent.requestPermission() !== 'granted' ? 'denied' : 'on'; } catch { live.motion = 'ask'; }
+  if (live.motion === 'on' && !counter && live.phase !== 'off') { counter = stepCounter(); addEventListener('devicemotion', shake); } tell(); return !!counter;
+}
+/* true where people will be asked */
+export const asksMotion = () => !phone && live.motion !== 'on' && !!globalThis.DeviceMotionEvent?.requestPermission;
 
 /* one window records at a time; another one leaves it alone */
 const claim = () => new Promise(ok => { if (!navigator.locks) return ok(true); navigator.locks.request('fitness-recording', { ifAvailable: true }, l => { ok(!!l); return l && new Promise(done => { free = done; }); }).catch(() => ok(true)); });
@@ -79,34 +91,34 @@ function seen() {
 }
 function stop() {
   clearInterval(timer); removeEventListener('pagehide', flush); document.removeEventListener('visibilitychange', seen); removeEventListener('devicemotion', shake); unlook(); letGo(); free?.(); free = null;
-  engine = counter = null; line = ''; drawn = 0; fresh = []; wake = []; hidden = 0; Object.assign(live, { phase: 'off', st: null, fix: null, away: 0, trouble: '', goal: null }); tell();
+  engine = counter = null; line = ''; drawn = 0; fresh = []; wake = []; hidden = zero = 0; Object.assign(live, { phase: 'off', st: null, fix: null, away: 0, trouble: '', motion: '', goal: null }); tell();
 }
 /* from: positions that were heard before it was clear that this is the start */
 function go(t, from = []) {
-  const o = options(); engine = recorder(o); fresh = [['o', o]]; wake = []; live.phase = 'on'; live.away = 0; saved = 0; act(['b', t]); from.forEach(act); saveProf({ kind: live.kind }); run(); tick();
+  const o = options(); engine = recorder(o); zero = counter?.count || 0; fresh = [['o', o]]; wake = []; live.phase = 'on'; live.away = 0; saved = 0; act(['b', t]); from.forEach(act); saveProf({ kind: live.kind }); run(); tick();
 }
 
 const web = {
   async ready() { live.phase = 'ready'; live.trouble = ''; look(); stayOn(); tell(); },
   async arm() {
-    if (!await claim()) return toast('Another window of this app is recording.'); live.phase = 'wait'; wake = []; speak([{ text: 'Ready. Recording starts when you move.' }]); look(); stayOn(); document.addEventListener('visibilitychange', seenArmed); tell();
+    const felt = feel(); if (!await claim()) return toast('Another window of this app is recording.'); live.phase = 'wait'; wake = []; speak([{ text: 'Ready. Recording starts when you move.' }]); look(); await felt; zero = counter?.count || 0; stayOn(); document.addEventListener('visibilitychange', seenArmed); tell();
   },
   async begin() {
     speak([{ text: ' ' }]);   // iPhones only let a page speak later if it spoke during the tap
-    if (live.indoor && !counter && !await feel()) { toast('Steps can’t be counted without access to motion.'); return false; }
+    if (!await feel() && live.indoor) { toast(live.motion === 'denied' ? 'Motion was not allowed, so steps can’t be counted. Close Safari completely, open this again and tap Allow.' : 'Steps can’t be counted on this device.'); return false; }   // outdoors they help where the position is weak
     if (!free && navigator.locks && !await claim()) { toast('Another window of this app is recording.'); return false; } go(Date.now()); return true;
   },
   async pause() { act(['p', Date.now()]); tick(); }, async resume() { act(['r', Date.now()]); tick(); },
   async finish(at = Date.now()) {
-    flush(); const o = engine.end(at), said = engine.take(); clearInterval(timer); const lost_ = live.away; stop(); speak(said); return keep(o, { lost: Math.max(o.run.lost, Math.round(lost_)) });
+    flush(); const o = engine.end(at), said = engine.take(), kind = live.kind; clearInterval(timer); if (o.reach) saveProf({ reach: { ...S.prof.reach, [kind]: o.reach } }); const lost_ = live.away; stop(); speak(said); return keep(o, { lost: Math.max(o.run.lost, Math.round(lost_)) });
   },
   async drop() { stop(); await log.clear().catch(() => {}); },
   /* A recording that was cut off, because the browser was closed or ran out of memory, goes on where it was. After a longer break it is saved as it stood. */
   async recover() {
     const parts = await log.read().catch(() => []), list = parts.flat(), o = list.find(e => e[0] === 'o')?.[1]; if (!o) return; if (!await claim()) return;
-    engine = recorder(o); let end = 0; for (const e of list) if (DO[e[0]]) { DO[e[0]](...e.slice(1)); end = Math.max(end, e[1]); } engine.take(); const away = (Date.now() - end) / 1000;
+    engine = recorder(o); let end = 0, had = 0; for (const e of list) if (DO[e[0]]) { DO[e[0]](...e.slice(1)); end = Math.max(end, e[1]); if (e[0] === 's') had = Math.max(had, e[2]); } engine.take(); const away = (Date.now() - end) / 1000;
     if (away > 1200 || !end) { const r = end && engine.end(end); stop(); if (r && await keep(r, {}, true)) toast(`Your last recording was saved. It stopped at ${timeOf(end)}, when the app was closed.`); return; }
-    Object.assign(live, { phase: 'on', kind: o.type, indoor: o.indoor, goal: o.goal, away }); look(); stayOn(); if (o.indoor) feel(); run(); tick(); if (away > 30) toast(`Still recording. ${spell(away)} are missing, while the app was closed.`); return true;
+    Object.assign(live, { phase: 'on', kind: o.type, indoor: o.indoor, goal: o.goal, away }); zero = -had; look(); stayOn(); if (!await feel()) addEventListener('click', feel, { once: true }); run(); tick(); if (away > 30) toast(`Still recording. ${spell(away)} are missing, while the app was closed.`); return true;
   }
 };
 const seenArmed = () => { if (live.phase !== 'wait') return document.removeEventListener('visibilitychange', seenArmed); if (!document.hidden) { stayOn(); unlook(); look(); } };

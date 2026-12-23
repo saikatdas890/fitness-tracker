@@ -23,9 +23,10 @@ export function pick() {
   const box = document.createElement('input'); box.type = 'file'; box.multiple = true; box.className = 'sr'; box.onchange = () => { box.remove(); read([...box.files]); }; box.oncancel = () => box.remove(); document.body.append(box); box.click();
 }
 export async function read(files) {
-  if (!files.length) return; const { readFile } = await import('../gpx.js'), added = [], wrong = []; let had = 0, other = 0; if (files.length > 3) toast(`Reading ${files.length} files`);
+  if (!files.length) return; const { readFile, BIG } = await import('../gpx.js'), added = [], wrong = []; let had = 0, other = 0; if (files.length > 3) toast(`Reading ${files.length} files`);
   for (const f of files) {
     try {
+      if (f.size > BIG) throw new Error(`“${f.name}” is too large to be a run or a walk.`);
       for (const x of await readFile(await f.arrayBuffer(), f.name)) {
         if (x.type === 'other') { other++; continue; }
         const rows = x.rows.map(r => ({ ...r, cad: r.cad && r.cad < 120 ? r.cad * 2 : r.cad })), made = replay(rows, { type: x.type || 'auto', kg: lastWeight() || 70, unit: unit() }); if (!made || made.run.m < 30) { wrong.push(`“${f.name}” is too short.`); continue; }

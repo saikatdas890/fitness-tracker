@@ -203,6 +203,10 @@ test('labels that do not add up', () => {
   assert.equal(ask({ kcal: 500, p: 60, c: 70, f: 10 }), 'weight');
   assert.equal(ask({ kcal: 60, p: 0, c: 14, f: 0, sug: 20 }), 'sugars'); assert.equal(ask({ kcal: 97, p: 0, c: 15, f: 4, sfa: 9 }), 'fat');
 });
+test('very long texts, which anyone can write into Open Food Facts, are read quickly', () => {
+  const long = '1'.repeat(3e5), t0 = performance.now(), { food } = fromFacts({ status: 1, product: { product_name: 'A&amp;B ' + 'x'.repeat(1e5), brands: ' '.repeat(3e5), quantity: long, serving_size: long, serving_quantity: long, nutriments: { 'energy-kcal_100g': 100, proteins_100g: long, carbohydrates_100g: { a: 1 } } } }, '8901234567890');
+  assert.ok(performance.now() - t0 < 500); assert.ok(food.n.length <= 200 && food.n.startsWith('A&B')); assert.equal(food.v[1], 0);
+});
 test('questions use the numbers on the label', () => {
   const { text } = doubt({ u: 'packet', ug: 30, ...fromLabel({ values: { kcal: 40, p: 2, c: 20, f: 4 }, per: 1, ug: 30 }) });
   assert.match(text, /about 124 kcal, but calories say 40\./); assert.match(text, /\?$/);

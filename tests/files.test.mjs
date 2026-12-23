@@ -52,6 +52,13 @@ test('damaged records are repaired or left out, never trusted', () => {
   assert.equal(back.runs.length, 1); const [r] = back.runs; assert.deepEqual([r.m, r.s, r.type, r.src, r.line, r.best, r.splits], [0, 1e6, 'run', 'typed', undefined, undefined, [[0, 0, 0, 0]]]); assert.deepEqual(back.tracks, [{ id: 'q', n: 2, s: '??' }]);
 });
 
+test('lists and objects where a text belongs are not taken for one', () => {
+  const page = ['data:image/png;base64,' + 'A'.repeat(9e4)], node = { type: 'img', props: { src: 'x' }, __k: null, toString: 1 };
+  const back = readBackup(JSON.stringify({ app: 'fitness-tracker', version: 3, prof: { fav: [node, ['a'], 'ASC001', 'x'.repeat(5000)] }, meals: [{ id: 'm', d: '2026-12-01', name: node, thumb: page, items: [{ n: node, u: node, code: [1], g: 5 }] }], days: [], foods: [{ code: 'my-1', n: node, brand: [node] }], combos: [{ id: 'c', name: [['x']] }], runs: [{ id: 'r', t: 1.7e12, name: node, note: node, ext: node, line: ['0 0 1 1'] }] }));
+  const texts = [back.meals[0].name, back.meals[0].thumb, back.meals[0].items[0].n, back.meals[0].items[0].u, back.meals[0].items[0].code, back.foods[0].n, back.foods[0].brand ?? '', back.combos[0].name, back.runs[0].name, back.runs[0].note ?? '', back.runs[0].line ?? '', ...back.prof.fav];
+  assert.deepEqual(texts.filter(x => typeof x !== 'string'), []); assert.equal(back.meals[0].thumb, ''); assert.deepEqual(back.prof.fav, ['ASC001']);
+  const sly = readBackup('{"app":"fitness-tracker","version":3,"meals":[{"id":"a","d":"2026-12-01","__proto__":{"bad":1},"items":[]}],"prof":{"__proto__":{"theme":"dark","bad":1},"constructor":{"prototype":{"bad":1}}}}'); assert.equal({}.bad, undefined); assert.equal(sly.prof.bad, undefined);
+});
 test('a backup from Calorie Tracker can be restored here', () => {
   const { runs, tracks, ...old } = everything(), back = readBackup(JSON.stringify({ ...old, app: 'calorie-tracker', version: 2 })); assert.equal(back.app, 'fitness-tracker'); assert.deepEqual([back.meals, back.foods, back.runs, back.tracks], [old.meals, old.foods, [], []]);
   assert.throws(() => readBackup(JSON.stringify({ ...old, app: 'calorie-tracker', version: 3 })), /newer version/);
@@ -84,6 +91,8 @@ test('text cells are quoted and can’t run as formulas', () => {
   assert.equal(cell('Dal, "tadka"'), '"Dal, ""tadka"""');
   assert.equal(cell('two\nlines'), '"two\nlines"');
   for (const bad of ['=HYPERLINK("http://x")', '+1', '-1', '@SUM(A1)', '\t=1', '\r=1']) assert.ok(cell(bad).startsWith(`"'${bad[0]}`), JSON.stringify(bad));
+  for (const bad of [' =1+1', '\n=1+1', '\u00a0@x', '＝1+1', '＋1', '－1', '＠x']) assert.ok(cell(bad).startsWith(`"'${bad[0]}`), JSON.stringify(bad));
+  assert.equal(cell('Dal;=1+1;-2'), `"Dal;'=1+1;'-2"`, 'where lists are split at semicolons'); assert.equal(cell('\0=1'), `"'=1"`);
   assert.equal(cell('Rice = lunch'), '"Rice = lunch"');
   assert.equal(cell(undefined), '""');
 });

@@ -27,6 +27,17 @@ test('files from watches are read in any of their forms', async () => {
   const packed = new Uint8Array(await new Response(new Blob([fitOf(rows)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); assert.equal((await readFile(packed))[0].rows.length, rows.length);
   await assert.rejects(readFile(fitOf([]), 'empty.fit'), /“empty.fit” has no times/);
 });
+test('a file that someone made up can’t hang the app or fill its memory', async () => {
+  const pack = async parts => new Uint8Array(await new Response(new Blob(parts).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()), empty = new Uint8Array(1e7), t0 = performance.now();
+  const bomb = await pack(Array(20).fill(empty)); assert.ok(bomb.length < 3e5, 'small on the outside'); await assert.rejects(readFile(bomb, 'x.gpx.gz'), /too large/);
+  await assert.rejects(readFile({ byteLength: 1e9 }), /too large/); await assert.rejects(readFile(new Uint8Array([0x1f, 0x8b, 1, 2, 3]), 'x'), /damaged/);
+  const whole = fitOf(rows); await assert.rejects(readFile(whole.slice(0, 500), 'x.fit').then(x => { if (x[0].rows.length < 60) throw new Error('damaged, cut short'); }), /damaged/);
+  const many = new Uint8Array(3e6 + 40), v = new DataView(many.buffer); many[0] = 14; v.setUint32(4, 3e6, true); many.set([46, 70, 73, 84], 8); many[14] = 0x40; v.setUint16(17, 20, true); assert.equal(readFit(many.buffer)[0].rows.length, 2e5, 'records without anything in them');
+  /* values that can't be true: a place that isn't on Earth, a distance of light years, the far future */
+  const odd = rows.map((r, i) => i === 40 ? { ...r, lat: 1e300 } : r), [x] = await readFile(fitOf(rows.map((r, i) => i > 100 ? { ...r, m: 4.2e7 } : r))); assert.ok(x.rows.every(r => r.m == null || r.m <= 1e6));
+  for (const far of [5e10, 1e300, Infinity]) { const { run } = replay(odd.map((r, i) => i > 60 ? { ...r, m: far } : r), { type: 'run', kg: 70 }); assert.ok(run.m < 2000 && run.splits.length < 5, `${far}: ${run.m}`); }
+  assert.ok(performance.now() - t0 < 8000, 'and it is quick about it');
+});
 test('a run can be handed to other apps', () => {
-  const { run, track } = replay(rows, { type: 'run', kg: 70 }), xml = toGpx(run, 'Tom & "Jerry" <3', unpack(track)); assert.match(xml, /^<\?xml/); assert.ok(xml.includes('<name>Tom &amp; &quot;Jerry&quot; &lt;3</name><type>running</type>')); assert.equal(xml.match(/<trkpt /g).length, unpack(track).length); assert.ok(xml.includes('<gpxtpx:hr>150</gpxtpx:hr>')); assert.equal(xml.match(/<trkseg>/g).length, xml.match(/<\/trkseg>/g).length);
+  const { run, track } = replay(rows, { type: 'run', kg: 70 }), xml = toGpx(run, 'Tom & "Jerry" <3', unpack(track)); assert.match(xml, /^<\?xml/); assert.ok(xml.includes('<name>Tom &amp; &quot;Jerry&quot; &lt;3</name><type>running</type>')); assert.equal(xml.match(/<trkpt /g).length, unpack(track).length); assert.ok(xml.includes('<gpxtpx:hr>150</gpxtpx:hr>')); assert.ok(toGpx(run, 'a\0b\x1fc', unpack(track)).includes('<name>abc</name>')); assert.equal(xml.match(/<trkseg>/g).length, xml.match(/<\/trkseg>/g).length);
 });

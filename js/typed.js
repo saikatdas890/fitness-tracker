@@ -7,7 +7,7 @@
    It works in three steps: cut the text into amounts and names, find the food each name means, turn the amount into grams. */
 import { F, byCode, isRaw, itemOf, measures, myFoods } from './foods.js';
 
-const table = rows => Object.fromEntries(Object.entries(rows).flatMap(([value, words]) => words.split(' ').map(w => [w, value])));
+const table = rows => ({ __proto__: null, ...Object.fromEntries(Object.entries(rows).flatMap(([value, words]) => words.split(' ').map(w => [w, value]))) });   // null: or "constructor" would be in every table
 
 /* ---------- the words that carry amounts ---------- */
 const NUM = table({
@@ -45,7 +45,7 @@ const SAY = {
 };
 /* A vegetable's name is the vegetable when it is counted or weighed ("2 aloo", "200 g bhindi"). Otherwise it is the dish ("roti and bhindi"), except for those people eat as they are: carrot, cucumber, tomato, onion, beetroot, radish, lemon, capsicum, corn, sweet potato, green chilli */
 const FRESH = new Set('F002 D043 D075 G017 F001 F010 E033 D033 A008 F013 G008'.split(' ')), PRODUCE = /^([CDEFGJ]\d{3}|A008)$/;
-const DRY = { oats: 'A508' };                                                    // weighed or in spoons it is the dry food, in a bowl it is the porridge
+const DRY = { __proto__: null, oats: 'A508' };                                                    // weighed or in spoons it is the dry food, in a bowl it is the porridge
 const UNSWEET = { ASC001: 'CT100', CT099: 'CT100', ASC002: 'CT118', CT102: 'CT118', BFP008: 'CT101', ASC021: 'ASC022', V503: '' };   // the same without sugar, '' where the table has none
 const WATER = new Set('water pani paani jal mineral drinking filtered soda sparkling bottled'.split(' '));
 const NAMED_65 = new Set('chicken gobi gobhi cauliflower paneer fish mushroom veg egg prawn prawns corn mutton'.split(' '));   // chicken 65 is a dish
@@ -151,7 +151,7 @@ function amountAt(t, i) {
   const a = { q: null, unit: '', g: 0 }, from = i;
   for (; i < t.length; i++) {
     if (t[i] === '65' && i && NAMED_65.has(t[i - 1]) && !WEIGHT[t[i + 1]] && UNIT[t[i + 1]] !== 'piece') break;
-    const n = /^\d*\.?\d+$/.test(t[i]) ? +t[i] : t[i] === 'do' && /^p[iy]/.test(t[i + 1] || '') ? undefined : NUM[t[i]] && +NUM[t[i]];   // "paneer do pyaza" is a dish
+    const n = /^\d*\.?\d+$/.test(t[i]) ? Math.min(+t[i], 1e6) : t[i] === 'do' && /^p[iy]/.test(t[i + 1] || '') ? undefined : NUM[t[i]] && +NUM[t[i]];   // "paneer do pyaza" is a dish
     if (n !== undefined && WEIGHT[t[i + 1]]) { a.g = n * WEIGHT[t[++i]]; continue; }
     if (n !== undefined) a.q = (a.q ?? 1) * n; else if (UNIT[t[i]] && !a.unit) a.unit = UNIT[t[i]]; else if (!(i > from && t[i] === 'of')) break;
   }

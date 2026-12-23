@@ -28,6 +28,7 @@ final class Launch: NSObject, UIApplicationDelegate, UNUserNotificationCenterDel
         #if DEBUG
         Rehearsal.prepare()
         #endif
+        try? FileManager.default.removeItem(at: Store.sharing)   // left over when the app was closed over the share sheet
         Recorder.shared.recover()
         AutoRecorder.shared.start()
         Strap.shared.start()

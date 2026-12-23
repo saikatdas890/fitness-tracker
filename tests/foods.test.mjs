@@ -202,3 +202,6 @@ test('the photo reader is not offered dry and raw ingredients', () => {
   assert.ok(list.length > 1150 && list.every(Boolean)); assert.ok(prompt('', 1).includes(`${F.findIndex(f => f.code === 'ASC165')}|${byCode.get('ASC165').n}`), 'numbers still point at the right rows');
   assert.deepEqual(list.filter(isRaw).map(f => f.n.split(/[,(]/)[0].trim()).sort(), ['Beetroot', 'Cabbage', 'Capsicum', 'Carrot', 'Cucumber', 'Lettuce', 'Onion', 'Radish', 'Spring onion', 'Sweet corn', 'Tomato']);
 });
+test('words that every object knows are not amounts, and no number is too large', () => {
+  for (const text of ['constructor', 'constructor roti', 'constructor kg rice', '2 constructor idli', '9'.repeat(400) + ' roti', '9'.repeat(400) + ' kg rice', '0 0 rice']) for (const i of typed(text).items) assert.ok(Number.isFinite(i.g) && i.g > 0 && i.g <= 5000, `${text.slice(0, 30)}: ${i.g}`);
+});

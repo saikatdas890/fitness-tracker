@@ -10,18 +10,19 @@
             label?: { per: 100 | 1, salt?: 1, has: [keys] } how its label was typed and which values it gave, see pack.js }
    combo  { id, name, items: [item], t }
    run    { id, d, t: ms, type: 'run' | 'walk', name: '' until someone names it, note?, m: metres, s: seconds moving, total: seconds, kcal: on top of resting,
-            up?, down?: metres climbed, steps?, hr?, hrMax?, src: 'gps' | 'indoor' | 'auto' | 'health' | 'file' | 'typed', ext?: its id elsewhere, lost?: seconds without a position,
+            up?, down?: metres climbed, steps?, hr?, hrMax?, src: 'gps' | 'indoor' | 'auto' | 'health' | 'file' | 'typed', ext?: its id elsewhere, lost?: seconds without a position, foot?: metres that were counted from steps because the position was too weak,
             unit, splits?: [[metres, seconds, climb, heart rate]], best?: { metres: seconds }, line?: small drawing of the route, track?: 1 when its points are kept }
    track  every point of a run: see pack() in track.js. Kept apart, and read when the run is opened
    prof   { sex, age, wt, ht, act, goal, kcal, diet, goalWt, water: ml a day, glass: ml, fav: [codes], theme, accent, seen: version of the last welcome,
             unit: 'mi', week: metres to cover in a week, hrMax, kind: the last thing recorded; on or off: say (speak while recording), still (pause when standing),
-            burn (add activity to the day's calories), map, arm (start once the person moves), auto (record walks and runs by themselves, iPhone app), least: minutes such a recording must last } */
+            burn (add activity to the day's calories), map, arm (start once the person moves), auto (record walks and runs by themselves, iPhone app), least: minutes such a recording must last,
+            reach: { run, walk } how long someone's steps are compared with most people's, measured outdoors } */
 import { num, isDate, iso } from './util.js';
 import { K, SLOTS } from './nutrition.js';
 import { EFFORTS } from './track.js';
 
 export const KINDS = ['meals', 'days', 'foods', 'combos', 'runs'];
-const text = (x, n) => String(x ?? '').slice(0, n);
+const text = (x, n) => typeof x === 'object' ? '' : String(x ?? '').slice(0, n);   // null, lists and objects have no place where a text belongs
 const vals = v => K.map((_, i) => num(v?.[i]));
 const list = x => Array.isArray(x) ? x : [];
 
@@ -38,21 +39,21 @@ export function cleanItem(i) {
 const items = x => list(x).slice(0, 60).map(cleanItem).filter(Boolean);
 const THUMB = /^data:image\/(jpeg|webp|png);base64,[\w+/=]+$/;
 
-export const cleanMeal = (id, b = {}) => ({ id: String(id), d: isDate(b.d) ? b.d : '1970-01-01', t: num(b.t, 0, 1e14), slot: SLOTS.includes(b.slot) ? b.slot : 'Snack', name: text(b.name || 'Meal', 80), thumb: THUMB.test(b.thumb || '') && b.thumb.length < 6e4 ? b.thumb : '', items: items(b.items) });
+export const cleanMeal = (id, b = {}) => ({ id: String(id), d: isDate(b.d) ? b.d : '1970-01-01', t: num(b.t, 0, 1e14), slot: SLOTS.includes(b.slot) ? b.slot : 'Snack', name: text(b.name || 'Meal', 80), thumb: typeof b.thumb === 'string' && b.thumb.length < 6e4 && THUMB.test(b.thumb) ? b.thumb : '', items: items(b.items) });
 export function cleanDay(id, b = {}) {
   const o = { d: id }; if (b.water > 0) o.water = num(b.water, 0, 2e4); if (b.weight > 0) o.weight = Math.round(num(b.weight, 20, 400) * 10) / 10;
   if (b.steps > 0) o.steps = Math.round(num(b.steps, 0, 2e5)); if (b.rest > 0) o.rest = Math.round(num(b.rest, 25, 220));
   const pulse = list(b.pulse).filter(x => x?.[0] > 0 && x[1] >= 25 && x[1] <= 240).slice(-60).map(x => [Math.round(num(x[0], 0, 1e14)), Math.round(x[1]), ['rest', 'after'].includes(x[2]) ? x[2] : '']); if (pulse.length) o.pulse = pulse;
   return o;
 }
-const ROUTE = /^[\d M]*$/, COLUMN = /^[?-~]*$/, MOST = { up: 2e4, down: 2e4, steps: 5e5, hr: 240, hrMax: 240, lost: 1e6 };
+const ROUTE = /^[\d M]*$/, COLUMN = /^[?-~]*$/, MOST = { up: 2e4, down: 2e4, steps: 5e5, hr: 240, hrMax: 240, lost: 1e6, foot: 1e6 };
 export function cleanRun(id, b = {}) {
   const t = num(b.t, 0, 1e14), s = Math.round(num(b.s, 0, 1e6)), o = { id: String(id), d: isDate(b.d) ? b.d : iso(new Date(t)), t, type: b.type === 'walk' ? 'walk' : 'run', name: text(b.name, 80), m: Math.round(num(b.m, 0, 1e6)), s, total: Math.max(s, Math.round(num(b.total, 0, 2e6))), kcal: Math.round(num(b.kcal, 0, 2e4)), src: ['gps', 'indoor', 'auto', 'health', 'file'].includes(b.src) ? b.src : 'typed', unit: b.unit === 'mi' ? 'mi' : 'km' };
   for (const [k, most] of Object.entries(MOST)) if (b[k] > 0) o[k] = Math.round(num(b[k], 0, most));
   if (b.note) o.note = text(b.note, 2000); if (b.ext) o.ext = text(b.ext, 120);
   const splits = list(b.splits).slice(0, 1000).map(x => [Math.round(num(x?.[0])), Math.round(num(x?.[1]) * 10) / 10, Math.round(num(x?.[2])), Math.round(num(x?.[3], 0, 240))]); if (splits.length) o.splits = splits;
   const best = Object.fromEntries(EFFORTS.map(([m]) => [Math.round(m), num(b.best?.[Math.round(m)])]).filter(x => x[1] > 0)); if (Object.keys(best).length) o.best = best;
-  if (b.line && ROUTE.test(b.line)) o.line = text(b.line, 1500); if (b.track) o.track = 1; return o;
+  if (typeof b.line === 'string' && b.line.length <= 1500 && ROUTE.test(b.line)) o.line = b.line; if (b.track) o.track = 1; return o;
 }
 export function cleanTrack(b) {
   const n = Math.round(num(b?.n, 0, 2e5)), o = { n }; if (!n) return null;
@@ -81,7 +82,7 @@ export function cleanProf(b) {
   if (b.goalWt > 0) o.goalWt = num(b.goalWt, 30, 300);
   if (b.water > 0) o.water = Math.round(num(b.water, 500, 6000));
   if (b.glass > 0) o.glass = Math.round(num(b.glass, 50, 1000));
-  if (Array.isArray(b.fav)) o.fav = [...new Set(b.fav.map(String))].slice(0, 300);
+  if (Array.isArray(b.fav)) o.fav = [...new Set(b.fav.filter(x => typeof x === 'string' && x.length <= 200))].slice(0, 300);
   if (['light', 'dark'].includes(b.theme)) o.theme = b.theme;
   if (['blue', 'teal', 'graphite'].includes(b.accent)) o.accent = b.accent;
   if (b.seen) o.seen = num(b.seen, 0, 1e4);
@@ -90,6 +91,7 @@ export function cleanProf(b) {
   if (b.hrMax > 0) o.hrMax = Math.round(num(b.hrMax, 120, 230));
   if (b.least > 0) o.least = Math.round(num(b.least, 1, 120));
   if (['run', 'walk'].includes(b.kind)) o.kind = b.kind;
+  const reach = Object.fromEntries(['run', 'walk'].filter(k => b.reach?.[k] > 0).map(k => [k, num(b.reach[k], .6, 1.6)])); if (Object.keys(reach).length) o.reach = reach;
   for (const k of ['say', 'still', 'burn', 'map', 'auto', 'arm']) if (b[k] != null) o[k] = b[k] ? 1 : 0;
   return o;
 }

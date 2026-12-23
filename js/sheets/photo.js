@@ -1,5 +1,6 @@
 /* Add a meal from photos or from a description.
      files  photos that were already taken or chosen: reading starts at once
+     ask    they were sent here by another app, or by a website: show them and wait for a tap, because reading can cost the person money
      way    'text' to describe the meal instead; text: what is already written
    Resolves to { items, name, thumb, note }, or undefined when it was cancelled. Also: picked, when the person chose the foods and amounts here;
    missed, the words that matched no food; text, the description. An item has odd: true when its amount made no sense.
@@ -18,7 +19,7 @@ import { MOST, WAYS, current, downloaded, photoOf, readBy, readMeal, trouble } f
 import { typed } from '../typed.js';
 import { openPick, openReader } from './index.js';
 
-export const PhotoSheet = ({ files, way, text, close }) => way === 'text' ? html`<${Describe} text=${text} close=${close} />` : html`<${Plate} files=${files} close=${close} />`;
+export const PhotoSheet = ({ files, ask, way, text, close }) => way === 'text' ? html`<${Describe} text=${text} close=${close} />` : html`<${Plate} files=${files} ask=${ask} close=${close} />`;
 
 const kcal = items => fmt(sumItems(items)[0], 0);
 const mealFrom = (items, thumb = '', note = '') => ({ items, name: autoName(items), thumb, note });
@@ -71,8 +72,8 @@ const Stuck = ({ shots = [], what, acts }) => html`<div class="state">${shots.le
 let count = 0;
 const touch = () => matchMedia('(pointer: coarse)').matches;
 
-function Plate({ files, close }) {
-  const [shots, setShots] = useState([]), [stage, setStage] = useState(files?.length ? 'read' : 'choose'), [at, setAt] = useState({}), [by, setBy] = useState(current()), [rows, setRows] = useState([]), [hint, setHint] = useState({}), [what, setWhat] = useState(null);
+function Plate({ files, ask, close }) {
+  const [shots, setShots] = useState([]), [stage, setStage] = useState(!files?.length ? 'choose' : ask ? 'ask' : 'read'), [at, setAt] = useState({}), [by, setBy] = useState(current()), [rows, setRows] = useState([]), [hint, setHint] = useState({}), [what, setWhat] = useState(null);
   const all = useRef([]), waiting = useRef([]), job = useRef(null), picks = useRef(rows), camera = useRef(), album = useRef();
   picks.current = rows;
   const chosen = rows.filter(r => r.on).map(r => r.item), thumb = () => all.current.find(s => s.thumb)?.thumb || '';
@@ -96,13 +97,13 @@ function Plate({ files, close }) {
     }
   }
   const drop = gone => { gone.forEach(s => URL.revokeObjectURL(s.url)); all.current = all.current.filter(s => !gone.includes(s)); waiting.current = waiting.current.filter(s => !gone.includes(s)); setShots(all.current); };
-  async function take(list) {
+  async function take(list, wait) {
     const free = MOST - all.current.length; if (list.length > free) toast(`A meal takes up to ${plural(all.current.length + free, 'photo')}, so the rest were left out.`);
     const news = [...list].slice(0, free).map(file => ({ id: ++count, file, url: URL.createObjectURL(file) })); if (!news.length) return;
-    all.current = [...all.current, ...news]; waiting.current = [...waiting.current, ...news]; setShots(all.current); setWhat(null); read();
+    all.current = [...all.current, ...news]; waiting.current = [...waiting.current, ...news]; setShots(all.current); setWhat(null); if (!wait) read();
   }
   const stop = () => { job.current?.abort(); job.current = null; if (rows.length) { drop(waiting.current); return setStage('pick'); } setWhat({ title: 'Reading stopped', fix: 'again', other: true }); setStage('stuck'); };
-  useEffect(() => { if (files?.length) take(files); return () => { job.current?.abort(); job.current = null; all.current.forEach(s => URL.revokeObjectURL(s.url)); }; }, []);
+  useEffect(() => { if (files?.length) take(files, ask); return () => { job.current?.abort(); job.current = null; all.current.forEach(s => URL.revokeObjectURL(s.url)); }; }, []);
 
   /* on a computer, photos can also be dropped or pasted */
   const drops = useRef(); drops.current = list => { const pics = [...list].filter(f => f.type.startsWith('image/')); if (pics.length && stage !== 'read') take(pics); };
@@ -115,15 +116,17 @@ function Plate({ files, close }) {
   const change = (id, patch) => setRows(l => l.map(r => r.id === id ? { ...r, ...patch } : r));
   const search = async () => { const item = await openPick({ title: 'Find a dish' }); if (item) setRows(l => [{ id: ++count, item, food: byCode.get(item.code), on: true, own: true }, ...l.filter(r => !item.code || r.item.code !== item.code)]); return item; };
   const instead = async () => { const item = await openPick({ title: 'Find a dish' }); if (item) close({ ...mealFrom([item], thumb()), picked: true }); };
-  const reader = async () => { const was = current(); await openReader({}); if (current() !== was || (stage === 'stuck' && what.fix === 'key')) { setBy(current()); if (all.current.length) { waiting.current = [...all.current]; read(); } } else setBy(b => b); };
+  const reader = async () => { const was = current(); await openReader({}); if (stage === 'ask') setBy(current()); else if (current() !== was || (stage === 'stuck' && what.fix === 'key')) { setBy(current()); if (all.current.length) { waiting.current = [...all.current]; read(); } } else setBy(b => b); };
   const leave = async () => !chosen.length || !!await confirm({ title: 'Discard these dishes?', ok: 'Discard', cancel: 'Keep choosing', bad: true });
   const pickFile = ref => () => ref.current.click(), onFile = e => { const l = [...e.currentTarget.files]; e.currentTarget.value = ''; if (!l.length) return; if (stage === 'stuck') drop(all.current); take(l); };
 
   const foot = stage === 'pick' && html`<button type="button" class="btn go wide" disabled=${!chosen.length} onClick=${() => close({ ...mealFrom(chosen, thumb()), picked: true })}>${chosen.length ? `Add ${plural(chosen.length, 'dish', 'dishes')}, ${kcal(chosen)} kcal` : 'Add'}</button>`;
-  return html`<${Sheet} title=${stage === 'choose' ? 'Add a photo' : 'What’s on the plate?'} auto=${stage === 'choose'} foot=${foot} onDismiss=${leave}>
+  return html`<${Sheet} title=${['choose', 'ask'].includes(stage) ? 'Add a photo' : 'What’s on the plate?'} auto=${['choose', 'ask'].includes(stage)} foot=${foot} onDismiss=${leave}>
     <input ref=${camera} type="file" accept="image/*" capture="environment" hidden onChange=${onFile} /><input ref=${album} type="file" accept="image/*" multiple hidden onChange=${onFile} />
     ${stage === 'choose' && html`<div class="list icons">${touch() && html`<${Row} icon="camera" title="Take a photo" onClick=${pickFile(camera)} />`}<${Row} icon="image" title="Choose a photo" onClick=${pickFile(album)} /></div>
       <p class="sec-f">${touch() ? 'Shoot from above, with the whole plate in view.' : 'You can also drop a photo here, or paste one.'}</p><${ReaderLine} by=${by} onClick=${reader} note=${by === 'device' && !downloaded() && 'Downloads 25 MB once'} />`}
+    ${stage === 'ask' && html`<div class="state"><${Shots} shots=${shots} /><p class="dim">${shots.length > 1 ? 'These photos were' : 'This photo was'} sent here by another app or a website.</p>
+      <div class="acts"><button type="button" class="btn go wide" onClick=${() => read()}>${shots.length > 1 ? 'Read these photos' : 'Read this photo'}</button></div><${ReaderLine} by=${by} onClick=${reader} note=${by === 'device' && !downloaded() && 'Downloads 25 MB once'} /></div>`}
     ${stage === 'read' && html`<${Reading} shots=${shots} by=${by} at=${at} onStop=${stop} />`}
     ${stage === 'stuck' && html`<${Stuck} shots=${shots} what=${what} acts=${[
       { again: [what.body ? 'Try again' : 'Read it again', () => read(by)], photo: [touch() ? 'Take another photo' : 'Choose another photo', pickFile(touch() ? camera : album)], key: ['Change key', reader], reader: ['Choose another way', reader] }[what.fix],
@@ -154,7 +157,7 @@ function Describe({ text: first = '', close }) {
   const leave = async () => text.trim().length < 25 || text === first || !!await confirm({ title: 'Discard this description?', ok: 'Discard', cancel: 'Keep writing', bad: true });
 
   return html`<${Sheet} title="Describe your meal" auto onDismiss=${leave}>
-    ${stage === 'write' && html`<textarea ref=${box} class="field" rows="3" aria-label="Your meal" placeholder="2 roti with ghee, 1 katori dal, bhindi" value=${text} onInput=${e => setText(e.currentTarget.value)}></textarea>
+    ${stage === 'write' && html`<textarea ref=${box} class="field" rows="3" maxlength="2000" aria-label="Your meal" placeholder="2 roti with ghee, 1 katori dal, bhindi" value=${text} onInput=${e => setText(e.currentTarget.value)}></textarea>
       <button type="button" class="btn go wide read-it" disabled=${!text.trim()} onClick=${() => read(current())}>${by === 'device' ? 'Find foods' : 'Estimate the meal'}</button><${ReaderLine} by=${by} onClick=${reader} />`}
     ${stage === 'read' && html`<${Reading} shots=${[]} by=${by} at=${at} onStop=${stop} />`}
     ${stage === 'stuck' && html`<${Stuck} what=${what} acts=${[

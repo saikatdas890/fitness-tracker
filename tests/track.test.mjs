@@ -3,8 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { recorder, replay, fastest, pack, unpack, sketch, thin, energy, clock, spokenTime, apart } from '../js/track.js';
-import { walkOf, PATHS, SKY, USUAL, CITY } from './sim.mjs';
+import { recorder, replay, fastest, pack, unpack, sketch, thin, energy, clock, spokenTime, apart, stepLength } from '../js/track.js';
+import { walkOf, stepsOf, wifi, byWindow, PATHS, SKY, USUAL, CITY } from './sim.mjs';
 
 const near = (x, want, by, what = '') => assert.ok(Math.abs(x - want) <= by, `${what} ${x} should be within ${by} of ${want}`);
 const run = (w, options = {}, more = () => {}) => { const e = recorder({ type: 'run', ...options }); e.begin(w.fixes[0].t - 1000); w.fixes.forEach((f, i) => { e.fix(f); more(e, f, i); }); return e; };
@@ -82,6 +82,48 @@ test('indoors, a quiet step counter is not the same as standing still', () => {
   const missed = go([...even(0, 60), [65, 160], [70, 160], [1870, 160 + 4700]]); near(missed.at(1870).s, 1870 - 10, 60); assert.equal(missed.at(1870).mode, 'on');
   const never = go([...even(0, 60), [90, 160], [120, 160]], { autoPause: false }); near(never.at(120).s, 120, .1); assert.equal(never.at(120).mode, 'on');
 });
+/* positions and steps together, as they reach a phone: positions a moment late, steps at once */
+function both(w, { fixes = w.fixes, steps = stepsOf(w), late = 200, ...options } = {}) {
+  const e = recorder({ type: 'walk', ...options }), seen = { auto: 0, feet: 0, n: 0 }, t1 = end(w); e.begin(w.fixes[0].t - 1000);
+  for (const [t, f] of [...fixes.map(f => [f.t + late, f]), ...steps.map(s => [s[0], s])].sort((a, b) => a[0] - b[0])) { Array.isArray(f) ? e.steps(f[1], f[0], f[2], f[3]) : e.fix(f); const s = e.state(t); seen.n++; if (s.mode === 'auto') seen.auto++; if (s.feet) seen.feet++; }
+  const s = e.state(t1), pts = e.points().map(p => [...p]); return { ...s, seen, pts, words: e.take().map(x => x.text), ...e.end(t1) };
+}
+const cm = stepLength(false, 100) * 100;   // metres a minute at 100 steps
+test('walking around in a building is measured by steps, whatever the phone thinks where it is', () => {
+  const w = walkOf({ dist: 330, v: 1.15, seed: 4 }), want = cm * w.secs / 60;
+  for (const [name, fixes] of [['no position', []], ['wifi', wifi(w.fixes)], ['a window', byWindow(w.fixes)]]) for (const type of ['walk', 'run']) {
+    const o = both(w, { fixes, type }); near(o.m, want, want * .04, `${name}, ${type}`); near(o.s, w.secs, 3, 'time'); assert.equal(o.seen.auto, 0, `${name}: it never paused`); assert.equal(o.run.src, 'indoor'); assert.ok(o.pace > 600 && o.pace < 1000, `pace ${o.pace}`); assert.ok(!o.words.includes('Paused.'));
+    const first = both(w, { fixes: fixes.filter(f => f.t < w.fixes[14].t), steps: stepsOf(w).filter(s => s[0] < w.fixes[14].t), type }); assert.ok(first.m > 5, `${name}: ${first.m} m after a quarter of a minute`);
+  }
+});
+test('steps leave good positions alone', () => {
+  for (const noise of [SKY, USUAL, CITY]) for (const c of [85, 100, 115]) { const w = walkOf({ dist: 2500, v: 1.17, seed: 6, noise }), a = both(w, { steps: [] }), b = both(w, { steps: stepsOf(w, { c }) }); near(b.m, a.m, 3); assert.equal(b.seen.feet, 0); assert.equal(b.run.src, 'gps'); assert.equal(b.run.foot, 0); assert.ok(b.run.steps > 2000); }
+});
+test('a tunnel or a building in between is measured once, not twice', () => {
+  const w = walkOf({ dist: 2500, v: 1.17, seed: 6 }), at = (a, b) => w.fixes.filter((_, i) => i >= a && i < b), all = w.fixes.length;
+  const tunnel = both(w, { fixes: [...at(0, 600), ...at(900, all)] }); near(tunnel.m, w.dist, 50, 'tunnel'); near(tunnel.run.foot, 350, 30); assert.equal(tunnel.run.src, 'gps'); near(tunnel.s, w.secs, 4);
+  const out = both(w, { fixes: [...wifi(at(0, 150)), ...at(150, all)] }); near(out.m, w.dist, 50, 'from inside to outside'); assert.ok(out.pts.every(p => p[1]), 'the map begins where the first position was');
+  const home = both(w, { fixes: [...at(0, 1200), ...wifi(at(1200, all))] }); near(home.m, w.dist, 90, 'from outside to inside');
+  const straight = walkOf({ dist: 2500, v: 1.17, seed: 6, path: 'straight' }), few = both(straight, { fixes: straight.fixes.filter((_, i) => i < 600 || i >= 900), steps: stepsOf(straight, { c: 50 }) }); near(few.m, straight.dist, 60, 'the straight line, where steps were missed');
+});
+test('standing is not walking, whatever the phone thinks where it is', () => {
+  const w = walkOf({ dist: 1, v: 0, stops: [[0, 1800]] }); for (const fixes of [w.fixes, wifi(w.fixes), byWindow(w.fixes), []]) { const o = both(w, { fixes }); assert.ok(o.m < 25, `${o.m} m`); assert.equal(o.mode, 'auto'); assert.ok(o.s < 60); }
+  const run = walkOf({ dist: 3000, v: 2.8, seed: 9, noise: SKY, stops: [[1000, 60]] }), t = run.fixes.findIndex(f => f.d >= 1000), o = both(run, { type: 'run', steps: stepsOf(run, { c: 165, spot: [[t + 5, t + 55]] }) }); near(o.m, run.dist, 25, 'and neither is jogging on the spot under an open sky');
+});
+test('a rough position without steps measures nothing, but doesn’t claim that someone stands', () => {
+  const w = walkOf({ dist: 330, v: 1.15, seed: 4 }), o = both(w, { fixes: wifi(w.fixes), steps: [] }); assert.equal(o.m, 0); assert.equal(o.seen.auto, 0); assert.deepEqual([o.gps, o.counts, o.feet], ['poor', false, false]);
+});
+test('many stops cost hardly any distance', () => {
+  const w = walkOf({ dist: 2520, v: 1.4, seed: 4, stops: Array.from({ length: 44 }, (_, i) => [56 * (i + 1), 25]) }); for (const steps of [[], stepsOf(w, { c: 110 })]) { const o = both(w, { steps }); near(o.m, w.dist, 110); near(o.s, w.secs - w.stopped, 90); }
+});
+test('how long someone’s steps are is learned outdoors and used where there is no position', () => {
+  const w = walkOf({ dist: 3000, v: 1.3, seed: 12 }), o = both(w, { steps: stepsOf(w, { c: 95 }) }), real = 1.3 * 60 / 95; near(o.reach * stepLength(false, 95), real, .02); assert.equal(both(walkOf({ dist: 200, v: 1.3 })).reach, undefined, 'not from a short walk');
+  const next = walkOf({ dist: 600, v: 1.3, seed: 2 }); near(both(next, { fixes: [], steps: stepsOf(next, { c: 95 }), reach: o.reach }).m, next.dist, 20); near(both(w, { fixes: w.fixes.filter((_, i) => i < 1200), steps: stepsOf(w, { c: 95 }) }).m, w.dist, 60, 'also within the same walk');
+});
+test('positions that arrive seconds after the steps still count', () => { const w = walkOf({ dist: 1500, v: 2.8, seed: 3 }); near(both(w, { type: 'run', late: 4000, steps: stepsOf(w, { c: 160 }) }).m, w.dist, 40); });
+test('a page that was out of sight counts the straight line, whoever speaks first afterwards', () => {
+  const w = walkOf({ dist: 2400, v: 1.3, seed: 8, path: 'straight', noise: SKY }), t = i => w.fixes[i].t, gone = x => x < t(500) || x > t(800), o = both(w, { fixes: w.fixes.filter(f => gone(f.t)), steps: stepsOf(w).filter(s => gone(s[0])).map(([a, n, m, c]) => [a, a > t(800) ? n - 500 : n, m, c]) }); near(o.m, w.dist, 60); near(o.s, w.secs, 8); near(o.run.lost, 300, 15);
+});
 test('a recording that started by itself knows a run from a walk', () => {
   for (const [v, want] of [[2.8, 'run'], [1.4, 'walk'], [1.8, 'walk']]) { const w = walkOf({ dist: 2500, v, seed: 12 }); assert.equal(run(w, { type: 'auto' }).end(end(w)).run.type, want, `${v} m/s`); }
 });
@@ -90,6 +132,16 @@ test('the points survive being packed', () => {
   const w = walkOf({ dist: 1500, v: 2.9, seed: 5 }), e = run(w, {}, (r, f, i) => i % 5 || r.heart(140 + i % 9, f.t)), pts = e.points().map(p => [...p]), back = unpack(e.end(end(w)).track); assert.equal(back.length, pts.length);
   back.forEach((p, i) => { near(p[1], pts[i][1], 1e-6); near(p[2], pts[i][2], 1e-6); near(p[4], pts[i][4], .06); assert.equal(p[5], pts[i][5]); assert.equal(p[0], pts[i][0]); });
   assert.deepEqual(unpack({ n: 3 }).length, 3); assert.deepEqual(unpack(null), []); assert.deepEqual(unpack({ n: 2, lat: '!!!' }).length, 2);
+});
+test('points that someone made up stay within what can be true, so nothing counts on for ever', async () => {
+  const { along, splitsOf } = await import('../js/move.js'), code = v => { let u = v * 2, s = ''; while (u >= 32) { s += String.fromCharCode(32 + u % 32 + 63); u = Math.floor(u / 32); } return s + String.fromCharCode(u + 63); };
+  for (const far of [code(2e15), '_'.repeat(400) + '?', '~'.repeat(3000)]) {
+    const rows = unpack({ n: 40, s: 'E'.repeat(40), lat: '~'.repeat(300), lng: 'E'.repeat(40), m: 'E'.repeat(39) + far, hr: '~'.repeat(200) }); assert.equal(rows.length, 40);
+    for (const r of rows) assert.ok(r.every(x => x == null || Number.isFinite(x)) && Math.abs(r[1]) <= 90 && r[4] >= 0 && r[4] <= 1e6 && r[5] <= 250, r.join());
+    assert.ok(along(rows, 'pace').length <= 130 && splitsOf({}, rows, 'km').length <= 1000 && splitsOf({}, rows, 'mi').length <= 1000);
+  }
+  const zigzag = Array.from({ length: 60000 }, (_, i) => [i, 10 + (i % 2 ? 1 : -1) * i * 1e-6, 20 + i * 1e-6, 0, i, 0, 0, 0, i]), t0 = performance.now(); sketch(zigzag); assert.ok(performance.now() - t0 < 6000, 'an awkward shape is not worth minutes');
+  const e = recorder({ type: 'run' }); e.begin(0); for (let i = 1; i < 30; i++) e.fix({ t: i * 1000, lat: i % 3 ? NaN : 1e300, lng: undefined, acc: 5 }); assert.equal(e.end(30000).run.m, 0);
 });
 test('the fastest stretch is found wherever it is', () => {
   const rows = []; let m = 0; for (let s = 0; s <= 1200; s += 5) { rows.push([s, m]); m += 5 * (s >= 400 && s < 700 ? 4 : 2.5); }

@@ -1,26 +1,62 @@
 'use strict';
 /* Reads meals from photos and descriptions, in one of three ways that the person chooses:
    on this device (free, no key), Google Gemini (their free key) or Claude (their paid key).
-   A key is sent only to the company it belongs to. No key is ever in this repository. */
+   A key is sent only to the company it belongs to. No key is ever in this repository.
+
+   A key is held in memory while the app is open. One that should be remembered is also written down, but encrypted: the lock for that is made in this browser,
+   and scripts can use it but not read it out. So no key lies around as plain text, which is what programs that steal passwords look for.
+   In the iPhone app, the iPhone's keychain keeps it. */
 {
   /* newest first. The next one is tried when a model has been retired, or when a free Gemini key has used up its limit for the first */
   const CLAUDE = ['claude-sonnet-5-6', 'claude-sonnet-5-5'], GEMINI = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite'];
   const PATIENCE = 120000;   // ms to wait for an answer
 
-  /* ---------- keys: in this tab only, or kept in this browser when asked to ---------- */
-  const tab = () => sessionStorage, kept = () => localStorage;
-  const get = (store, name) => { try { return store().getItem(name) || ''; } catch { return ''; } };
-  const vault = (name, looksRight) => {
-    const v = {
-      looksRight, get: () => get(tab, name) || get(kept, name),
-      set(key, remember) { v.clear(); try { (remember ? kept : tab)().setItem(name, key); return true; } catch { return false; } },
-      clear() { for (const store of [tab, kept]) try { store().removeItem(name); } catch {} }
-    };
-    return v;
+  /* ---------- where keys are kept ---------- */
+  const DB = 'fitness-keys', AES = 'AES-GCM', app = globalThis.webkit?.messageHandlers?.fit;   // app: the iPhone app around this page, see js/phone.js
+  /* one step in a small database that holds nothing else, and that is only made once there is something to put in it */
+  async function shelf(mode, job) {
+    let none = false; const open = indexedDB.open(DB, 1); open.onupgradeneeded = () => { if (mode !== 'readonly') return open.result.createObjectStore('kv'); none = true; open.transaction.abort(); };
+    const db = await new Promise((ok, no) => { open.onsuccess = () => ok(open.result); open.onerror = () => none ? ok(null) : no(open.error); }); if (!db) return;
+    try {
+      const step = db.transaction('kv', mode), r = job(step.objectStore('kv'));
+      return await new Promise((ok, no) => { step.oncomplete = () => ok(r.result); step.onerror = step.onabort = () => no(step.error || new Error('aborted')); });
+    } finally { db.close(); }
+  }
+  /* made the first time. Two windows or two keys at once must end up with the same one, or what the other one locked could never be opened again */
+  let making = null;
+  const lock = () => making ??= (async () => {
+    const had = await shelf('readonly', s => s.get('lock')); if (had) return had;
+    const made = await crypto.subtle.generateKey({ name: AES, length: 256 }, false, ['encrypt', 'decrypt']);   // false: it can't be read out
+    await shelf('readwrite', s => { const r = s.get('lock'); r.onsuccess = () => { if (!r.result) s.put(made, 'lock'); }; return r; }); return shelf('readonly', s => s.get('lock'));
+  })().finally(() => { making = null; });
+  const safe = app ? {
+    read: name => app.postMessage({ k: 'key', data: { name } }), write: (name, key) => app.postMessage({ k: 'lockKey', data: { name, key } }), drop: name => app.postMessage({ k: 'lockKey', data: { name } })
+  } : {
+    async read(name) { const it = await shelf('readonly', s => s.get(name)); return it ? new TextDecoder().decode(await crypto.subtle.decrypt({ name: AES, iv: it.iv }, await lock(), it.data)) : ''; },
+    async write(name, key) { const iv = crypto.getRandomValues(new Uint8Array(12)), data = await crypto.subtle.encrypt({ name: AES, iv }, await lock(), new TextEncoder().encode(key)); await shelf('readwrite', s => s.put({ iv, data }, name)); },
+    drop: name => shelf('readwrite', s => s.delete(name))
   };
+
+  /* ---------- the keys ---------- */
+  const held = {}, get = name => { try { return localStorage.getItem(name) || ''; } catch { return ''; } };
+  let talk = null; try { talk = new BroadcastChannel(DB); talk.onmessage = ({ data: name }) => { delete held[name]; fetchKey(name); }; } catch {}   // it was changed or removed in another window
+  const fetchKey = async name => { const key = await safe.read(name).catch(e => { console.warn('The key could not be read:', e?.message || e); }); if (key && !held[name]) held[name] = key; };
+  /* earlier versions kept them as plain text: lock those away too */
+  async function adopt(name, old) {
+    for (const box of ['sessionStorage', 'localStorage']) try { const was = window[box].getItem(old); if (!was) continue; held[name] = was; if (box === 'localStorage') await safe.write(name, was); window[box].removeItem(old); } catch (e) { console.warn('The key stays where it was:', e?.message || e); }
+  }
+  const vault = (name, old, looksRight) => ({
+    looksRight, get: () => held[name] || '', ready: adopt(name, old).then(() => fetchKey(name)),
+    /* resolves to whether it could be remembered, if it should be */
+    async set(key, remember) {
+      const was = held[name]; held[name] = key;
+      try { await (remember ? safe.write(name, key) : safe.drop(name)); talk?.postMessage(name); return true; } catch (e) { console.warn('The key was not kept:', e?.message || e); if (!remember) return true; held[name] = was; return false; }
+    },
+    async clear() { delete held[name]; try { localStorage.removeItem(old); } catch {} await safe.drop(name).catch(() => {}); talk?.postMessage(name); }
+  });
   const keys = {
-    claude: vault('ft-api-key', x => /^sk-ant-\S{20,}$/.test(x)),
-    gemini: vault('ft-gemini-key', x => /^[\w.-]{30,}$/.test(x) && !x.startsWith('sk-'))
+    claude: vault('claude', 'ft-api-key', x => /^sk-ant-\S{20,}$/.test(x)),
+    gemini: vault('gemini', 'ft-gemini-key', x => /^[\w.-]{30,}$/.test(x) && !x.startsWith('sk-'))
   };
 
   /* ---------- asking Gemini or Claude ---------- */
@@ -60,6 +96,7 @@
 
   /* ---------- on this device: cut each photo into the whole plate plus nine overlapping tiles, and let the worker compare them with known dishes ---------- */
   const REST = 90000;   // ms without a photo before the reader is put away, so the page stays light
+  const PROGRAM = globalThis.trustedTypes?.createPolicy('fitness-reader', { createScriptURL: name => name }).createScriptURL('vision-worker.js') || 'vision-worker.js';   // the page's security policy wants to be told, see js/trust.js
   let worker = null, turn = 0, resting = 0;
   async function views(blob) {
     const url = URL.createObjectURL(blob), im = new Image(); im.src = url;
@@ -75,7 +112,7 @@
     const all = (await Promise.all(blobs.map(views)).catch(() => fail('image_rejected'))).flat(), id = ++turn;
     if (signal?.aborted) fail('cancelled');
     clearTimeout(resting);
-    try { worker ??= new Worker('vision-worker.js', { type: 'module' }); } catch { fail('device_failed'); }
+    try { worker ??= new Worker(PROGRAM, { type: 'module' }); } catch { fail('device_failed'); }
     const w = worker;
     return new Promise((ok, no) => {
       const end = f => v => {
@@ -93,8 +130,10 @@
   const CHOICE = 'ft-reader', WAYS = ['device', 'gemini', 'claude'];
   window.readers = {
     keys, see,
-    get: () => { const c = get(kept, CHOICE); return WAYS.includes(c) ? c : 'device'; },
+    open: Promise.race([Promise.all(Object.values(keys).map(k => k.ready)), new Promise(ok => setTimeout(ok, 4000))]),   // the remembered keys are there. A browser that takes its time doesn't hold up the app
+    get: () => { const c = get(CHOICE); return WAYS.includes(c) ? c : 'device'; },
     set(c) { try { localStorage.setItem(CHOICE, c); } catch {} },
+    async forget() { for (const k of Object.values(keys)) await k.clear(); if (!app) indexedDB.deleteDatabase(DB); },
     async ask(prompt, { images = [], signal } = {}) {
       const w = window.readers.get(); if (!ask[w]) fail('invalid_request'); if (!keys[w].get()) fail('no_key');
       const pics = await Promise.all(images.map(base64)); if (signal?.aborted) fail('cancelled');
