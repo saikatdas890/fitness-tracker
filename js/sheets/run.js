@@ -11,7 +11,7 @@ import { unit, shortDay, Stats, statsOf, Route } from '../activity.js';
 import { Figure, Trace } from '../charts.js';
 import { DateRow } from './parts.js';
 import { RangeRow } from './settings.js';
-import { saveFile, shareFile } from '../files.js';
+import { giveFile } from '../give.js';
 import { openEditRun, openMap, openPulse } from './index.js';
 
 /* ---------- the map ---------- */
@@ -65,8 +65,8 @@ export function RunSheet({ run: first, fresh, close }) {
   const run = S.runs.get(first.id) || first, u = unit(), [rows, setRows] = useState(run.track ? null : []), max = maxHr(S.prof), held = useMemo(() => heldBy(run, runs()), [run]);
   useEffect(() => { if (run.track) trackOf(run).then(t => setRows(unpack(t)), () => setRows([])); }, [run.id]);
   const end = rows?.at(-1)?.[4] || 0, lines = useMemo(() => rows ? { pace: along(rows, 'pace'), alt: along(rows, 'alt'), hr: along(rows, 'hr') } : {}, [rows]), splits = useMemo(() => splitsOf(run, rows, u), [run, rows, u]), secs = useMemo(() => rows && max ? zones(rows, max) : [], [rows, max]);
-  const share = async () => { try { await shareFile({ name: `${titleOf(run)}.png`.replace(/[^\p{L}\d ._-]+/gu, ''), data: await picture(run, rows || []), type: 'image/png' }); } catch (e) { if (e.name !== 'AbortError') toast('The picture could not be shared.'); } };
-  const gpx = async () => { const { toGpx } = await import('../gpx.js'); await saveFile({ name: `${run.d}-${titleOf(run).toLowerCase().replace(/[^\p{L}\d]+/gu, '-')}.gpx`, data: toGpx(run, titleOf(run), rows), type: 'application/gpx+xml' }); };
+  const share = async () => { try { await giveFile({ name: `${titleOf(run)}.png`.replace(/[^\p{L}\d ._-]+/gu, ''), data: await picture(run, rows || []), type: 'image/png' }, { share: true }); } catch { toast('The picture could not be shared.'); } };
+  const gpx = async () => { const { toGpx } = await import('../gpx.js'); await giveFile({ name: `${run.d}-${titleOf(run).toLowerCase().replace(/[^\p{L}\d]+/gu, '-')}.gpx`, data: toGpx(run, titleOf(run), rows), type: 'application/gpx+xml' }); };
   const remove = async () => { if (await choose({ title: `Delete this ${KIND[run.type].one}?`, options: [{ label: 'Delete', value: 1, bad: true }] })) { close(); removeRun(run); } };
   const alt = lines.alt?.map(p => p[1]) || [], hasMap = !!run.line, how = { gps: 'Outdoors', indoor: 'Indoors, from steps', auto: 'Recorded by itself', health: 'From Apple Health', file: 'From a file', typed: 'Added by hand' }[run.src];
   return html`<${Sheet} title=${KIND[run.type].Name} left=${html`<button type="button" class="text-btn" onClick=${() => openEditRun({ run })}>Edit</button>`} right=${html`<${Done} />`}>

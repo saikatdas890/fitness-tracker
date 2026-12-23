@@ -43,6 +43,36 @@ final class PartsTests: XCTestCase {
         XCTAssertEqual(engine.state(t0 + 300_000)["m"] as? Double ?? 0, 360, accuracy: 5)
     }
 
+    /// a step counter that remembers 2.7 steps and metres a second, during the given seconds since it began
+    @MainActor private final class Treadmill: StepCounter {
+        let began: Date, runs: [ClosedRange<Double>], works = true
+        init(_ began: Date, _ runs: [ClosedRange<Double>]) { self.began = began; self.runs = runs }
+        func follow(from moment: Date, _ news: @escaping @MainActor (Steps) -> Void) {}
+        func stop() {}
+        func steps(from: Date, to: Date) async -> Steps? {
+            let t = to.timeIntervalSince(began), n = runs.reduce(0) { $0 + max(0, min(t, $1.upperBound) - $1.lowerBound) } * 2.7
+            return Steps(count: n.rounded(.down), metres: n)
+        }
+    }
+    /// what is on disk when iOS closed the app a minute into an indoor run, and what comes of it
+    @MainActor private func reopened(after seconds: Double, _ runs: [ClosedRange<Double>]) async -> Recorder {
+        let recorder = Recorder.shared, began = Date().addingTimeInterval(-seconds); Bridge.shared.page = nil   // or the screens would take the run away
+        for item in Store.inbox() { Store.taken(item["file"] as? String ?? "") }
+        recorder.counter = Treadmill(began, runs); Store.clearEvents()
+        Store.add(["o", ["type": "run", "kg": 70, "unit": "km", "autoPause": true, "indoor": true, "goal": NSNull(), "say": false]]); Store.add(["b", began.ms]); Store.add(["s", began.ms + 60_000, 162.0, 162.0])
+        recorder.recover(); try? await Task.sleep(for: .seconds(3)); return recorder
+    }
+    @MainActor func testAnIndoorRunThatEndedWhileTheAppWasClosed() async throws {
+        let recorder = await reopened(after: 4000, [0...1800, 3900...3960]); XCTAssertEqual(recorder.phase, .off, "it ended by itself")
+        let run = try XCTUnwrap(Store.inbox().first?["run"] as? [String: Any])
+        XCTAssertEqual(run["s"] as? Double ?? 0, 1800, accuracy: 30); XCTAssertEqual(run["total"] as? Double ?? 0, 1800, accuracy: 30, "and not when the app was opened"); XCTAssertEqual(run["m"] as? Double ?? 0, 4860, accuracy: 60); XCTAssertEqual((run["splits"] as? [Any])?.count, 5)
+    }
+    @MainActor func testAnIndoorRunThatIsStillGoing() async throws {
+        let recorder = await reopened(after: 3600, [0...1200, 1500...4000]); XCTAssertEqual(recorder.phase, .on)
+        let now = try XCTUnwrap(recorder.state["st"] as? [String: Any]); XCTAssertEqual(now["mode"] as? String, "on"); XCTAssertEqual(now["s"] as? Double ?? 0, 3300, accuracy: 30, "the break doesn't count"); XCTAssertEqual(now["m"] as? Double ?? 0, 8910, accuracy: 80)
+        await recorder.finish(); let run = try XCTUnwrap(Store.inbox().first?["run"] as? [String: Any]); XCTAssertEqual(run["total"] as? Double ?? 0, 3603, accuracy: 10); XCTAssertEqual(run["s"] as? Double ?? 0, 3303, accuracy: 30)
+    }
+
     func testRecordingsWaitUntilTheyAreTaken() throws {
         for item in Store.inbox() { Store.taken(item["file"] as? String ?? "") }
         XCTAssertTrue(Store.put(["run": ["m": 1000], "track": NSNull()])); XCTAssertFalse(Store.put(["bad": day]))

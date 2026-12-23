@@ -12,7 +12,7 @@ let prompt = null;   // Chrome's own install dialog, kept for the button in Sett
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); prompt = e; emit(); });
 addEventListener('appinstalled', () => { prompt = null; keepData(); emit(); });   // Chrome keeps the data of installed apps when space runs low, if asked
 
-const iPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);   // iPads say they are Macs
+export const iPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);   // iPads say they are Macs
 export const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 /* whether to show an install button: false when already installed, inside the iPhone app, or in a browser that can't */
 export const canInstall = () => !phone && !installed() && (!!prompt || iPhone());

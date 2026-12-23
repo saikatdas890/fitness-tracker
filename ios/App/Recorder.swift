@@ -25,9 +25,11 @@ final class Recorder: NSObject {
     private var fast: Date?                            // since when it has been faster than anyone runs
 
     private let places = CLLocationManager()
-    private let pedometer = CMPedometer(), altimeter = CMAltimeter()
+    private let altimeter = CMAltimeter()
+    var counter: StepCounter = PhoneSteps()
     private var ground: Double?, rise: Double?         // height at the start, and how much the barometer says it has changed
-    private var began = Date(), heard = Date(), asking = false   // steps: counted since when, when there was last news, whether it has been asked for
+    private var began = Date(), known = Date()         // steps: counted since when, and up to when
+    private var asking: Task<Void, Never>?, late = false   // the step counter has been asked; it has a longer time than a moment to tell about
     private var clock: Timer?
     private let voice = Voice()
     private let live = LiveCard()
@@ -49,7 +51,7 @@ final class Recorder: NSObject {
         phase = .ready; self.indoor = indoor; trouble = ""; fix = nil
         if !indoor { look() } else {
             places.stopUpdatingLocation()
-            if !CMPedometer.isStepCountingAvailable() || [.denied, .restricted].contains(CMPedometer.authorizationStatus()) { trouble = "steps" }
+            if !counter.works { trouble = "steps" }
         }
         tell()
     }
@@ -64,16 +66,17 @@ final class Recorder: NSObject {
         guard phase != .on else { return }
         take(options); start(options, at: Date(), from: [])
     }
-    func pause() { play(["p", Date().ms]); tick() }
+    func pause() async { let moment = Date(); await caughtUp(); play(["p", moment.ms]); tick() }
     func resume() { play(["r", Date().ms]); tick() }
     func drop() { stop(); Store.clearEvents(); tell() }
 
-    /// Ends the recording and leaves it for the screens to pick up. Returns once it is on disk.
     /// asked: the screens wait for it and don't have to be told
-    func finish(at moment: Date = Date(), asked: Bool = false) async {
+    func finish(asked: Bool = false) async { let moment = Date(); await caughtUp(); await end(at: moment, asked: asked) }
+    /// Ends the recording and leaves it for the screens to pick up. Returns once it is on disk
+    func end(at moment: Date, asked: Bool = false) async {
         guard phase == .on, let engine else { return }
         guard let done = engine.end(moment.ms), let run = done["run"] as? [String: Any] else { return drop() }
-        let words = engine.words(), way = route, alone = bySelf
+        let words = late ? [] : engine.words(), way = route, alone = bySelf
         stop()
         let metres = run["m"] as? Double ?? 0, seconds = run["s"] as? Double ?? 0, least = alone ? AutoRecorder.shared.least * 60 : 0
         let began = Date(ms: run["t"] as? Double ?? 0), over = began.addingTimeInterval(run["total"] as? Double ?? 0)
@@ -115,10 +118,15 @@ final class Recorder: NSObject {
         if !bySelf { live.start(kind: kind, at: moment) }
         tick()
     }
-    private func sensors(since moment: Date) {
+    /// known: up to when the steps have been counted already
+    private func sensors(since moment: Date, known: Date? = nil) {
         if indoor { places.stopUpdatingLocation() } else { look(background: true) }
-        began = moment; heard = Date(); asking = false
-        if CMPedometer.isStepCountingAvailable() { pedometer.startUpdates(from: moment) { data, _ in self.count(data) } }
+        began = moment; self.known = known ?? moment
+        if counter.works {
+            counter.follow(from: moment) { news in
+                let now = Date(); if self.indoor, self.asking != nil || now.timeIntervalSince(self.known) > 60 { self.askForSteps(now) } else { self.count(news, at: now) }
+            }
+        }
         if !indoor, CMAltimeter.isRelativeAltitudeAvailable() {
             altimeter.startRelativeAltitudeUpdates(to: .main) { data, _ in MainActor.assumeIsolated { self.rise = data?.relativeAltitude.doubleValue } }
         }
@@ -127,7 +135,7 @@ final class Recorder: NSObject {
     private func stop() {
         clock?.invalidate(); clock = nil
         places.stopUpdatingLocation(); places.allowsBackgroundLocationUpdates = false
-        pedometer.stopUpdates(); altimeter.stopRelativeAltitudeUpdates(); live.end()
+        asking?.cancel(); asking = nil; late = false; counter.stop(); altimeter.stopRelativeAltitudeUpdates(); live.end()
         engine = nil; numbers = [:]; before = []; phase = .off; bySelf = false; goal = NSNull(); fix = nil; trouble = ""
     }
     private func startClock() {
@@ -142,20 +150,33 @@ final class Recorder: NSObject {
         guard phase == .on, let engine else { return }
         engine.play(event); Store.add(event)
     }
-    /// what the step counter says, on a thread of its own
-    nonisolated private func count(_ data: CMPedometerData?) {
-        let steps = data?.numberOfSteps.doubleValue, metres = data?.distance?.doubleValue
-        DispatchQueue.main.async {
-            self.asking = false; guard let steps else { return }
-            var event: [Any] = ["s", Date().ms, steps]; if let metres { event.append(metres) }
-            self.heard = Date(); self.play(event)
+    private func count(_ news: Steps, at moment: Date) {
+        var event: [Any] = ["s", moment.ms, news.count]; if let metres = news.metres { event.append(metres) }
+        known = max(known, moment); play(event)
+    }
+    /// Indoors the steps are all there is, and the phone only speaks up about new ones. So when it has been quiet it is asked, and that is how standing still is noticed.
+    /// After a while with the phone locked, when iOS had put this app to sleep or closed it, it tells what happened in pieces of 20 seconds.
+    private func askForSteps(_ now: Date) {
+        let quiet = now.timeIntervalSince(known), from = known, pieces = quiet > 60 ? min(Int(quiet / 20), 1080) : 1
+        guard indoor, asking == nil, quiet > 5, counter.works else { return }
+        late = pieces > 1
+        asking = Task {
+            for i in 1...pieces {
+                let until = from.addingTimeInterval(quiet * Double(i) / Double(pieces))
+                let news = await counter.steps(from: began, to: until)
+                guard !Task.isCancelled else { return }
+                guard let news else { break }
+                count(news, at: until)
+                if late, let st = engine?.state(until.ms), let still = standing(st, over: 900) { Task { await end(at: until.addingTimeInterval(-still)) }; return }   // it was over long ago
+            }
+            if late { _ = engine?.words() }   // nobody wants to hear the last hour at once
+            asking = nil; late = false
         }
     }
-    /// Indoors the steps are all there is, and the phone only speaks up about new ones. So when it has been quiet it is asked:
-    /// that is how standing still is noticed, and how what happened while the app was asleep comes back
-    private func askForSteps(_ now: Date) {
-        guard indoor, !asking, now.timeIntervalSince(heard) > 5, CMPedometer.isStepCountingAvailable() else { return }
-        asking = true; pedometer.queryPedometerData(from: began, to: now) { data, _ in self.count(data) }
+    /// before anything that ends or interrupts it: the steps up to now
+    private func caughtUp() async {
+        guard phase == .on, indoor else { return }
+        askForSteps(Date()); await asking?.value
     }
     /// a heart rate from a strap
     func heart(_ bpm: Int) { play(["h", Date().ms, bpm]) }
@@ -164,11 +185,16 @@ final class Recorder: NSObject {
         guard phase == .on, let engine else { return }
         let now = Date()
         numbers = engine.state(now.ms)
-        let words = engine.words(); if speaks && !bySelf { voice.say(words) }
+        if !late { let words = engine.words(); if speaks && !bySelf { voice.say(words) } }
         if now.timeIntervalSince(drawn) > 4 { drawn = now; line = engine.drawing(); if !bySelf { live.update(numbers, unit: unit) } }
         tell(); askForSteps(now)
-        let still = numbers["still"] as? Double ?? 0, sure = !indoor || now.timeIntervalSince(heard) < 5   // steps that it doesn't know about yet may say otherwise
-        if sure, numbers["mode"] as? String == "auto", still > (bySelf ? 300 : 900) { Task { await finish(at: now.addingTimeInterval(-still)) } }
+        let sure = !indoor || (asking == nil && now.timeIntervalSince(known) < 8)   // steps that it doesn't know about yet may say otherwise
+        if sure, let still = standing(numbers, over: bySelf ? 300 : 900) { Task { await end(at: now.addingTimeInterval(-still)) } }
+    }
+    /// how long someone has been standing, if that is longer than so many seconds
+    private func standing(_ st: [String: Any], over limit: Double) -> Double? {
+        guard st["mode"] as? String == "auto", let still = st["still"] as? Double, still > limit else { return nil }
+        return still
     }
     private var unit: String { UserDefaults.standard.string(forKey: "unit") ?? "km" }
 
@@ -229,7 +255,9 @@ final class Recorder: NSObject {
         guard end > 0 else { return Store.clearEvents() }
         _ = engine.words()
         self.engine = engine; phase = .on; bySelf = options["bySelf"] as? Bool ?? false; take(options)
-        if Date().ms - end > 1_200_000 { Task { await finish(at: Date(ms: end)) } } else { sensors(since: Date(ms: begin)); if !bySelf { live.start(kind: kind, at: Date(ms: begin)) }; tick() }
+        /* after 20 minutes it is over, except indoors, where the phone still knows about the steps in between, and when they ended */
+        if Date().ms - end > 1_200_000, !(indoor && counter.works && options["autoPause"] as? Bool != false) { let over = Date(ms: end); Task { await self.end(at: over) }; return }
+        sensors(since: Date(ms: begin), known: Date(ms: end)); if !bySelf { live.start(kind: kind, at: Date(ms: begin)) }; tick()
     }
 }
 
@@ -245,7 +273,7 @@ extension Recorder: CLLocationManagerDelegate {
                     /* a bus or a car: what came before it was the walk */
                     if bySelf, place.speed > 7 {
                         let since = fast ?? place.timestamp; fast = since
-                        if place.timestamp.timeIntervalSince(since) > 12 { Task { await finish(at: since) }; return }
+                        if place.timestamp.timeIntervalSince(since) > 12 { Task { await end(at: since) }; return }
                     } else { fast = nil; hear(place) }
                 default: break
                 }

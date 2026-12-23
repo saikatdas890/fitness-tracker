@@ -37,7 +37,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "ready": recorder.ready(indoor: data["indoor"] as? Bool ?? false); return recorder.state
         case "arm": recorder.arm(data); return recorder.state
         case "begin": recorder.begin(data); return recorder.state
-        case "pause": recorder.pause(); return recorder.state
+        case "pause": await recorder.pause(); return recorder.state
         case "resume": recorder.resume(); return recorder.state
         case "drop": recorder.drop(); return recorder.state
         case "finish": await recorder.finish(asked: true); return recorder.state

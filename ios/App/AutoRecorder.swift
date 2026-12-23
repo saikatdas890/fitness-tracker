@@ -78,7 +78,7 @@ final class AutoRecorder: NSObject {
         motion.startActivityUpdates(to: .main) { now in
             MainActor.assumeIsolated {
                 guard Recorder.shared.bySelf else { self.motion.stopActivityUpdates(); self.watching = false; if let last = Recorder.shared.last { self.settle(last) }; return }
-                if let now, now.automotive || now.cycling, now.confidence != .low { Task { await Recorder.shared.finish(at: now.startDate) } }
+                if let now, now.automotive || now.cycling, now.confidence != .low { Task { await Recorder.shared.end(at: now.startDate) } }
             }
         }
     }

@@ -37,6 +37,9 @@ async def main():
             await page.add_style_tag(content='.strip { display: none !important }')   # the "Example data" notice
             await page.wait_for_timeout(900)
             if then: await page.evaluate(then)
+            if name.startswith('run'):
+                try: await page.wait_for_selector('.map-box.there', timeout=20000)
+                except Exception: print(f'{name}: without a map, because its pictures could not be loaded')
             await page.wait_for_timeout(900)
             shot, file = Image.open(io.BytesIO(await page.screenshot())).convert('RGB'), ROOT / f'screenshots/{name}.png'
             shot.quantize(160, dither=Image.Dither.NONE).save(file, optimize=True)   # flat colours, so a small palette looks the same

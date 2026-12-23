@@ -44,6 +44,7 @@ The app has no screens of its own. `Store.web` is a copy of the web app, made by
 | `App/WebScreen.swift` | The web view, and serving the web app's files to it |
 | `App/Bridge.swift` | What the screens ask for, and what they are told. The other side is `js/phone.js` |
 | `App/Recorder.swift` | Position, steps, height, pauses, and going on after the app was closed |
+| `App/StepCounter.swift` | The phone's step counter, for indoor runs and the cadence |
 | `App/AutoRecorder.swift` | Recording by itself, and looking back at the step counter |
 | `App/Engine.swift` | Runs `js/track.js` |
 | `App/Health.swift`, `App/Strap.swift`, `App/Voice.swift` | Apple Health, Bluetooth heart rate, speaking |

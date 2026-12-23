@@ -6,7 +6,8 @@ import { Sheet, Done, openSheet, closeSheets, confirm, alertBox } from '../sheet
 import { toast } from '../notify.js';
 import { phone } from '../phone.js';
 import { today, isDate, nice, gapDays, dayName } from '../util.js';
-import { backupName, packBackup, readBackup, contents, describe, mealsCsv, daysCsv, runsCsv, saveFile, keepData, isKept } from '../files.js';
+import { backupName, packBackup, readBackup, contents, describe, mealsCsv, daysCsv, runsCsv, keepData, isKept } from '../files.js';
+import { giveFile } from '../give.js';
 
 const list = kind => [...S[kind].values()];
 const here = () => contents({ meals: list('meals'), days: list('days'), foods: list('foods'), combos: list('combos'), runs: list('runs') });
@@ -91,13 +92,13 @@ export function DataSheet() {
   };
   const ask = async () => { const yes = await keepData(); setKept(yes); return yes; };
   const backUp = run('backup', async () => {
-    const all = await gather(); if (!await saveFile({ name: backupName(), data: packBackup(all), type: 'application/json' })) return;
+    const all = await gather(); if (!await giveFile({ name: backupName(), data: packBackup(all), type: 'application/json' })) return;
     noteBackup(); setLast(lastBackup()); if (site) ask();
   });
   /* \ufeff tells Excel that the file is UTF-8, or it garbles names in Indian scripts */
   const sheet = (name, kind, csv) => run(name, async () => {
     const all = await gather(); if (!all[kind].length) throw new Error(EMPTY[kind]);
-    await saveFile({ name: `fitness-tracker-${name}-${today()}.csv`, data: '\ufeff' + csv(all[kind]), type: 'text/csv' });
+    await giveFile({ name: `fitness-tracker-${name}-${today()}.csv`, data: '\ufeff' + csv(all[kind]), type: 'text/csv' });
   });
   const val = (name, else_) => busy === name ? 'Preparing…' : else_;
   return html`<${Sheet} title="Your data" left=${null} right=${html`<${Done} />`}>
