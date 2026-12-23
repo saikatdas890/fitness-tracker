@@ -18,7 +18,7 @@ const DENIED = phone ? 'Location is off for this app. Turn it on in Settings, un
 
 /* how well the phone knows where it is */
 function Place({ l }) {
-  if (l.indoor) return html`<p class="place dim">Distance comes from your steps, so it is a rough guide.</p>`;
+  if (l.indoor) return l.trouble === 'steps' ? html`<${Note} warn>Steps can’t be counted. Turn on Motion & Fitness for Fit Tracker in Settings, under Privacy & Security.</${Note}>` : html`<p class="place dim">Keep the phone on you. Distance comes from your steps, so it is a rough guide.</p>`;
   if (l.trouble === 'denied') return html`<${Note} warn>${DENIED}</${Note}>`;
   const acc = l.fix && Math.round(l.fix.acc), good = acc && acc <= 20;
   return html`<p class=${cx('place', good ? 'good' : 'dim')} role="status"><i class=${cx('dot-live', good && 'good')}></i>${!l.fix ? l.trouble === 'none' ? 'No position yet. Go where you can see the sky.' : 'Finding your position' : good ? `Position found, to about ${Math.max(3, acc)} m` : `Weak signal, to about ${fmt(acc)} m. It gets better under an open sky.`}</p>`;
@@ -35,7 +35,7 @@ function Ready({ l, auto, setAuto }) {
       <${SelectRow} label="Where" value=${l.indoor ? 'in' : 'out'} options=${[['out', 'Outdoors'], ['in', 'Indoors']]} onChange=${v => change({ indoor: v === 'in' })} />
       ${!l.indoor && html`<${SwitchRow} label="Start when I move" sub="Tap Start, then set off when you like" checked=${auto} onChange=${setAuto} />`}
       <${SwitchRow} label="Spoken updates" sub=${`Time and pace at every ${UNITS[u].one}`} checked=${S.prof.say !== 0} onChange=${say => saveProf({ say })} /></div>
-    ${!phone && html`<p class="sec-f">${isPhone() ? 'Keep this screen open while you move. It stays on by itself, but a web page can’t record once the phone is locked.' : 'This works best on a phone, which knows where it is.'}${l.awake === false ? ' This browser can’t keep the screen on, so set your phone not to lock by itself.' : ''}</p>`}</div>`;
+    ${phone ? l.indoor && html`<p class="sec-f">While the phone is locked, the numbers wait. They catch up when you open the app.</p>` : html`<p class="sec-f">${isPhone() ? 'Keep this screen open while you move. It stays on by itself, but a web page can’t record once the phone is locked.' : 'This works best on a phone, which knows where it is.'}${l.awake === false ? ' This browser can’t keep the screen on, so set your phone not to lock by itself.' : ''}</p>`}</div>`;
 }
 
 /* A black screen that ignores a pocket. Hold the button to get back */
@@ -65,7 +65,7 @@ export function RecordSheet({ kind, close }) {
   const Round = (icon, label, act, c, off) => html`<button type="button" class=${cx('round', c)} disabled=${off} onClick=${act}><${Icon} name=${icon} w=${icon === 'x' ? 'bold' : 'fill'} size=${30} /><span>${label}</span></button>`;
   const foot = on ? html`<div class="rounds">${held ? html`${Round('play', 'Resume', once(resume), 'go')}${Round('stop', 'Finish', done)}` : Round('pause', 'Pause', once(pause), 'go')}</div>`
     : l.phase === 'wait' ? html`<div class="rounds">${Round('play', 'Start now', once(begin), 'go')}${Round('x', 'Cancel', once(async () => { await drop(); await ready(l.kind); }))}</div>`
-    : html`<div class="rounds">${Round('play', 'Start', once(auto && !l.indoor ? arm : begin), 'go', l.trouble === 'denied' && !l.indoor)}</div>`;
+    : html`<div class="rounds">${Round('play', 'Start', once(auto && !l.indoor ? arm : begin), 'go', l.trouble === (l.indoor ? 'steps' : 'denied'))}</div>`;
   const left = l.phase === 'ready' || l.phase === 'off' ? undefined : html`<button type="button" class="ico fill" aria-label="Put away, the recording goes on" onClick=${() => close()}><${Icon} name="caret-down" w="bold" size=${18} /></button>`;
   return html`<${Sheet} class="rec" title=${on ? KIND[l.kind].Name : l.phase === 'wait' ? 'Waiting for you to move' : 'Get ready'} left=${left} foot=${foot}
     right=${on && (held ? html`<button type="button" class="text-btn bad-text" onClick=${away}>Delete</button>` : html`<button type="button" class="ico fill" aria-label="Lock the screen for a pocket" onClick=${() => setLocked(true)}><${Icon} name="lock-simple" w="fill" size=${18} /></button>`)}>

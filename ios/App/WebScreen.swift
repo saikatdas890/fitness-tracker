@@ -13,6 +13,7 @@ struct WebScreen: UIViewRepresentable {
         #if DEBUG
         let tell = "for (const k of ['error', 'warn']) { const was = console[k]; console[k] = (...a) => { was(...a); try { webkit.messageHandlers.fit.postMessage({ k: 'note', data: { text: k + ' ' + a.map(x => x?.stack || x?.message || String(x)).join(' ') } }); } catch {} }; } addEventListener('error', e => console.error(e.message || 'could not load ' + (e.target.src || e.target.href), e.filename || ''), true); addEventListener('unhandledrejection', e => console.error(e.reason)); addEventListener('securitypolicyviolation', e => console.error('policy', e.violatedDirective, e.blockedURI));"
         setup.userContentController.addUserScript(WKUserScript(source: tell, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if let more = ProcessInfo.processInfo.environment["SCRIPT"] { setup.userContentController.addUserScript(WKUserScript(source: more, injectionTime: .atDocumentStart, forMainFrameOnly: true)) }   // from the tests
         #endif
         let view = WKWebView(frame: .zero, configuration: setup)
         view.navigationDelegate = context.coordinator

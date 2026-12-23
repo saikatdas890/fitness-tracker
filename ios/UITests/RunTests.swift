@@ -20,7 +20,9 @@ final class RunTests: XCTestCase {
     private func words() -> String { page.staticTexts.allElementsBoundByIndex.prefix(90).map(\.label).joined(separator: " | ") }
     /// the distance on the recording screen, in km
     private func far() -> Double { page.staticTexts.allElementsBoundByIndex.lazy.compactMap { Double($0.label) }.first { _ in true } ?? -1 }
-    private func open(_ more: [String] = ["-reset"]) { app.launchArguments = more; app.launch(); if more.contains("-reset"), page.buttons["Continue"].waitForExistence(timeout: 30) { sleep(1); shot("01 welcome"); tap("Continue"); tap("Skip for now"); sleep(1) } }
+    /* the simulator takes minutes to paint a map, so only the last test asks for one */
+    private static let noMap = "HTMLCanvasElement.prototype.getContext = (get => function (kind, ...more) { return kind.startsWith('webgl') ? null : get.call(this, kind, ...more); })(HTMLCanvasElement.prototype.getContext);"
+    private func open(_ more: [String] = ["-reset"], script: String = RunTests.noMap) { app.launchArguments = more; app.launchEnvironment["SCRIPT"] = script; app.launch(); if more.contains("-reset"), page.buttons["Continue"].waitForExistence(timeout: 30) { sleep(1); shot("01 welcome"); tap("Continue"); tap("Skip for now"); sleep(1) } }
 
     func test1Run() {
         open(); shot("02 today"); tap("Activity"); sleep(1); shot("03 activity")
@@ -31,7 +33,7 @@ final class RunTests: XCTestCase {
         XCUIDevice.shared.press(.home); sleep(1); board.swipeUp(); sleep(1)
         app.activate(); sleep(4); shot("09 back"); let two = far(); note("09 words", words()); XCTAssertGreaterThan(two, one + 0.12, "it went on in the background: \(one) -> \(two)")
         tap("Pause"); sleep(1); shot("10 paused"); let three = far(); sleep(4); XCTAssertEqual(far(), three, accuracy: 0.011, "nothing is counted during a pause"); tap("Finish"); sleep(9); shot("11 the run"); note("11 words", words())
-        page.swipeUp(); sleep(2); shot("12 the run below"); page.swipeDown(); sleep(1); tap("Open the map"); sleep(6); shot("13 map"); tap("Done"); sleep(1); tap("Done"); sleep(2); shot("14 activity"); note("14 words", words())
+        page.swipeUp(); sleep(2); shot("12 the run below"); page.swipeDown(); sleep(1); tap("Done"); sleep(2); shot("14 activity"); note("14 words", words())
         app.terminate(); open([]); sleep(5); tap("Activity"); sleep(2); shot("15 after a restart"); XCTAssertTrue(words().contains(" run"), "it is still there: \(words())")
     }
     func test2ClosedInTheMiddle() {
@@ -52,5 +54,10 @@ final class RunTests: XCTestCase {
     func test5Meals() {
         open(); tap("Add a meal"); sleep(2); shot("40 add a meal"); tap("Describe"); sleep(1); page.textViews.firstMatch.tap(); page.textViews.firstMatch.typeText("2 idli and sambar"); sleep(1); shot("41 describe"); tap("Read it"); sleep(3); shot("42 read"); note("42 words", words())
         app.terminate(); open([]); sleep(3); tap("Measure"); sleep(3); allow(); shot("43 pulse"); note("43 words", words())
+    }
+    func test6Map() {
+        let since = "const t0 = performance.now(), after = () => Math.round(performance.now() - t0) + ' ms'; new MutationObserver(() => { for (const [k, q] of [['canvas', '.map-box canvas'], ['painted', '.map-box.there']]) if (!window['saw' + k] && document.querySelector(q)) { window['saw' + k] = 1; console.warn('map:', k, after()); } }).observe(document, { subtree: true, childList: true, attributes: true });"
+        open(script: since); tap("Activity"); tap("See an example"); sleep(2); let run = page.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Morning run'")).firstMatch
+        if run.waitForExistence(timeout: 8) { run.tap() }; sleep(5); shot("60 before the map"); sleep(45); shot("61 with the map"); tap("Open the map"); sleep(30); shot("62 large map")
     }
 }

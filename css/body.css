@@ -73,9 +73,15 @@
 .cal-p .now b { color: var(--link); font-weight: 700; }
 .cal-p [aria-pressed=true] b { background: var(--ink); color: var(--card); font-weight: 600; }
 .cal-p button:disabled b { color: var(--ink3); }
-/* a day with a run or a walk, in the calendar */
-.cal-p .ran { position: absolute; top: 4px; left: calc(50% + 12px); width: 7px; height: 7px; border-radius: 50%; background: var(--tint); box-shadow: 0 0 0 2px var(--card); }
-@media (hover: hover) { .cal-p button:enabled:not([aria-pressed=true]):hover b { background: var(--fill); } }
+/* a day with a run or a walk, and what the two marks mean */
+.cal-p .ran b, .cal-key b { background: color-mix(in srgb, var(--tint) 24%, var(--card)); }
+.cal-p .ran.now b { color: var(--ink); }
+.cal-p .ran[aria-pressed=true] b { width: 30px; height: 30px; margin: 3px; background: var(--ink); color: var(--card); box-shadow: 0 0 0 1.5px var(--card), 0 0 0 3.5px var(--tint); }
+.cal-key { display: flex; gap: 20px; padding: 2px 10px 6px; font-size: .8125rem; color: var(--ink2); }
+.cal-key span { display: flex; align-items: center; gap: 7px; }
+.cal-key b { width: 16px; height: 16px; border-radius: 50%; }
+.cal-key i { width: 5px; height: 5px; border-radius: 50%; background: var(--tint); }
+@media (hover: hover) { .cal-p button:enabled:not([aria-pressed=true], .ran):hover b { background: var(--fill); } }
 
 /* ---------- your data ---------- */
 .row:has(input[type=file]:focus-visible), .text-btn:has(:focus-visible) { outline: 3px solid var(--link); outline-offset: -3px; }

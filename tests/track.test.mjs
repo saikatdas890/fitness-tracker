@@ -70,6 +70,18 @@ test('indoors, steps give the distance', () => {
   for (let i = 0; i < 60; i++) e.steps(1620, t += 1000); assert.equal(e.state(t).mode, 'auto'); const { run: r, track } = e.end(t); near(r.s, 600, 3); assert.equal(r.src, 'indoor'); assert.equal(r.line, ''); assert.equal(track.lat && unpack(track)[3][1], 0); assert.ok(r.best[1000] > 300);
   const own = recorder({ type: 'walk', indoor: true }); own.begin(0); for (let i = 1; i <= 100; i++) own.steps(i * 2, i * 1000, i * 1.4); near(own.state(1e5).m, 140, 1, 'the phone’s own distance wins');
 });
+test('indoors, a quiet step counter is not the same as standing still', () => {
+  const go = (reports, o = {}) => { const e = recorder({ type: 'run', indoor: true, ...o }), words = []; e.begin(0); for (const [s, n] of reports) { e.steps(n, s * 1000); words.push(...e.take().map(w => w.text)); } return { e, words, at: s => e.state(s * 1000) }; }, even = (from, to, n = 0) => Array.from({ length: Math.floor((to - from) / 3) }, (_, i) => [from + (i + 1) * 3, n + (i + 1) * 8]);
+  /* ten minutes of running that arrive in one piece, because the phone was asleep */
+  const slept = go([...even(0, 60), [660, 160 + 1600]]); near(slept.at(660).s, 660, 1); near(slept.at(660).m, 1760 * .95, 5); assert.deepEqual(slept.words, ['Run started.', '1 kilometre in ' + slept.words[1].split(' in ')[1]], 'and nobody says that it was paused');
+  /* the same ten minutes, half of them on a bench */
+  const rest = go([...even(0, 60), [660, 160 + 800]]); near(rest.at(660).s, 60 + 300, 12); assert.ok(!rest.words.includes('Paused.'));
+  /* a counter that is asked again and again while someone stands, then runs on */
+  const stood = go([...even(0, 60), ...Array.from({ length: 20 }, (_, i) => [65 + i * 5, 160]), ...even(160, 220, 160)]); assert.equal(stood.words.filter(w => w === 'Paused.').length, 1); assert.equal(stood.words.filter(w => w === 'Resumed.').length, 1); near(stood.at(220).s, 120, 4); assert.equal(stood.at(220).mode, 'on');
+  /* it was paused, the phone fell asleep, and the run went on */
+  const missed = go([...even(0, 60), [65, 160], [70, 160], [1870, 160 + 4700]]); near(missed.at(1870).s, 1870 - 10, 60); assert.equal(missed.at(1870).mode, 'on');
+  const never = go([...even(0, 60), [90, 160], [120, 160]], { autoPause: false }); near(never.at(120).s, 120, .1); assert.equal(never.at(120).mode, 'on');
+});
 test('a recording that started by itself knows a run from a walk', () => {
   for (const [v, want] of [[2.8, 'run'], [1.4, 'walk'], [1.8, 'walk']]) { const w = walkOf({ dist: 2500, v, seed: 12 }); assert.equal(run(w, { type: 'auto' }).end(end(w)).run.type, want, `${v} m/s`); }
 });

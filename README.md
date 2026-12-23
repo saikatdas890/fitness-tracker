@@ -42,7 +42,7 @@ While it records, keep it on screen. It stops the screen from turning off by its
 ## How it measures
 
 - **Distance** combines the positions of the phone with the speed it measures from the satellites. In simulated runs it was within 1% under an open sky and within 2% between tall buildings. Real streets can be worse.
-- **Indoors**, distance comes from counted steps, so it is a rough guide.
+- **Indoors**, distance comes from counted steps, so it is a rough guide. In the iPhone app the numbers wait while the phone is locked, and catch up when you open it.
 - **Calories** follow the ACSM equations for walking and running, corrected for slopes, and leave out what your body burns at rest.
 - **Heart rate from the camera** looks for the beat in the colour of a fingertip. It shows a number only when several looks agree. It is an estimate for your own interest, not a medical reading.
 - **Zones** use a highest heart rate of 208 minus 0.7 times your age, unless you set your own.

@@ -1,4 +1,4 @@
-/* A month at a time, like the iPhone's Calendar. Swipe or use the arrows; tapping a day opens it on Today. */
+/* A month at a time, like the iPhone's Calendar. A day with a run or a walk stands on a circle, one with meals has a dot. Swipe or use the arrows; tapping a day opens it on Today. */
 import { html, useEffect, useLayoutEffect, useRef, useState } from '../vendor/preact.js';
 import { S, useStore, daySum, loggedDays, runs, dayRuns, moved as burned, burns, goals, goTo } from '../store.js';
 import { count } from '../move.js';
@@ -18,8 +18,8 @@ function Month({ n, stop, goal, onPick }) {
   const start = startOf(n), blanks = (day(start).getDay() - FIRST + 7) % 7;
   return html`<ol>${Array.from({ length: lengthOf(n) }, (_, i) => {
     const d = shift(start, i), kcal = daySum(d)[0], late = d > today(), ran = dayRuns(d), most = goal + (burns() ? burned(d) : 0);
-    return html`<li key=${d} style=${i ? undefined : `grid-column-start:${blanks + 1}`}><button type="button" data-d=${d} class=${cx(d === today() && 'now', kcal > most * 1.1 && 'over')} disabled=${late} tabindex=${d === stop ? 0 : -1} aria-current=${d === today() ? 'date' : undefined} aria-pressed=${late ? undefined : d === S.date}
-      aria-label=${`${nice(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${kcal ? fmt(kcal, 0) + ' kcal' : 'no meals'}${ran.length ? ', ' + count(ran) : ''}`} onClick=${() => onPick(d)}><b>${i + 1}</b>${ran.length > 0 && html`<span class="ran"></span>`}${kcal > 0 && html`<i><u style=${`width:${Math.min(100, kcal / most * 100)}%`}></u></i>`}</button></li>`;
+    return html`<li key=${d} style=${i ? undefined : `grid-column-start:${blanks + 1}`}><button type="button" data-d=${d} class=${cx(d === today() && 'now', ran.length > 0 && 'ran')} disabled=${late} tabindex=${d === stop ? 0 : -1} aria-current=${d === today() ? 'date' : undefined} aria-pressed=${late ? undefined : d === S.date}
+      aria-label=${`${nice(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${kcal ? fmt(kcal, 0) + ' kcal' : 'no meals'}${ran.length ? ', ' + count(ran) : ''}`} onClick=${() => onPick(d)}><b>${i + 1}</b>${kcal > 0 && html`<i class=${kcal > most * 1.1 && 'over'}></i>`}</button></li>`;
   })}</ol>`;
 }
 
@@ -60,6 +60,7 @@ export function CalendarSheet({ close }) {
         <button type="button" aria-label="Later month" disabled=${page === last} onClick=${() => show(aim.current + 1, true)}><${Icon} name="caret-right" w="bold" size=${20} /></button></div>
       <div class="cal-w" aria-hidden="true">${LETTERS.map((l, i) => html`<span key=${i}>${l}</span>`)}</div>
       <div class="cal-p" ref=${box} onScroll=${scrolled} onKeyDown=${keys}>${pages.map(n => html`<section key=${n} inert=${n !== page}>${Math.abs(n - page) < 2 && html`<${Month} n=${n} stop=${stop} goal=${goal} onPick=${pick} />`}</section>`)}</div>
+      ${runs().length > 0 && html`<p class="cal-key" aria-hidden="true"><span><b></b>Run or walk</span><span><i></i>Meals logged</span></p>`}
     </div>
   </${Sheet}>`;
 }

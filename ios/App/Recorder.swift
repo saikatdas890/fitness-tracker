@@ -27,6 +27,7 @@ final class Recorder: NSObject {
     private let places = CLLocationManager()
     private let pedometer = CMPedometer(), altimeter = CMAltimeter()
     private var ground: Double?, rise: Double?         // height at the start, and how much the barometer says it has changed
+    private var began = Date(), heard = Date(), asking = false   // steps: counted since when, when there was last news, whether it has been asked for
     private var clock: Timer?
     private let voice = Voice()
     private let live = LiveCard()
@@ -46,7 +47,10 @@ final class Recorder: NSObject {
     func ready(indoor: Bool) {
         guard phase == .off || phase == .ready else { return }
         phase = .ready; self.indoor = indoor; trouble = ""; fix = nil
-        if indoor { places.stopUpdatingLocation() } else { look() }
+        if !indoor { look() } else {
+            places.stopUpdatingLocation()
+            if !CMPedometer.isStepCountingAvailable() || [.denied, .restricted].contains(CMPedometer.authorizationStatus()) { trouble = "steps" }
+        }
         tell()
     }
     func arm(_ options: [String: Any]) {
@@ -113,13 +117,8 @@ final class Recorder: NSObject {
     }
     private func sensors(since moment: Date) {
         if indoor { places.stopUpdatingLocation() } else { look(background: true) }
-        if CMPedometer.isStepCountingAvailable() {
-            pedometer.startUpdates(from: moment) { data, _ in
-                guard let data else { return }
-                let steps = data.numberOfSteps.doubleValue, metres = data.distance?.doubleValue
-                DispatchQueue.main.async { var event: [Any] = ["s", Date().ms, steps]; if let metres { event.append(metres) }; self.play(event) }
-            }
-        }
+        began = moment; heard = Date(); asking = false
+        if CMPedometer.isStepCountingAvailable() { pedometer.startUpdates(from: moment) { data, _ in self.count(data) } }
         if !indoor, CMAltimeter.isRelativeAltitudeAvailable() {
             altimeter.startRelativeAltitudeUpdates(to: .main) { data, _ in MainActor.assumeIsolated { self.rise = data?.relativeAltitude.doubleValue } }
         }
@@ -143,6 +142,21 @@ final class Recorder: NSObject {
         guard phase == .on, let engine else { return }
         engine.play(event); Store.add(event)
     }
+    /// what the step counter says, on a thread of its own
+    nonisolated private func count(_ data: CMPedometerData?) {
+        let steps = data?.numberOfSteps.doubleValue, metres = data?.distance?.doubleValue
+        DispatchQueue.main.async {
+            self.asking = false; guard let steps else { return }
+            var event: [Any] = ["s", Date().ms, steps]; if let metres { event.append(metres) }
+            self.heard = Date(); self.play(event)
+        }
+    }
+    /// Indoors the steps are all there is, and the phone only speaks up about new ones. So when it has been quiet it is asked:
+    /// that is how standing still is noticed, and how what happened while the app was asleep comes back
+    private func askForSteps(_ now: Date) {
+        guard indoor, !asking, now.timeIntervalSince(heard) > 5, CMPedometer.isStepCountingAvailable() else { return }
+        asking = true; pedometer.queryPedometerData(from: began, to: now) { data, _ in self.count(data) }
+    }
     /// a heart rate from a strap
     func heart(_ bpm: Int) { play(["h", Date().ms, bpm]) }
 
@@ -152,9 +166,9 @@ final class Recorder: NSObject {
         numbers = engine.state(now.ms)
         let words = engine.words(); if speaks && !bySelf { voice.say(words) }
         if now.timeIntervalSince(drawn) > 4 { drawn = now; line = engine.drawing(); if !bySelf { live.update(numbers, unit: unit) } }
-        tell()
-        let still = numbers["still"] as? Double ?? 0
-        if numbers["mode"] as? String == "auto", still > (bySelf ? 300 : 900) { Task { await finish(at: now.addingTimeInterval(-still)) } }
+        tell(); askForSteps(now)
+        let still = numbers["still"] as? Double ?? 0, sure = !indoor || now.timeIntervalSince(heard) < 5   // steps that it doesn't know about yet may say otherwise
+        if sure, numbers["mode"] as? String == "auto", still > (bySelf ? 300 : 900) { Task { await finish(at: now.addingTimeInterval(-still)) } }
     }
     private var unit: String { UserDefaults.standard.string(forKey: "unit") ?? "km" }
 

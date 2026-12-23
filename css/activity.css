@@ -91,6 +91,7 @@
 .rec .sheet-bar::before { display: none; }
 .rec .sheet-foot { box-shadow: none; padding-bottom: max(22px, calc(var(--safe-b) + 8px)); }
 .place { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 8px 12px 4px; font-size: .9375rem; text-align: center; }
+.rec .note { margin: 14px 0; }
 .dot-live { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--ink3); }
 .dot-live.good { background: var(--tint); }
 .dot-live:not(.good) { animation: blink 1.2s infinite alternate; }

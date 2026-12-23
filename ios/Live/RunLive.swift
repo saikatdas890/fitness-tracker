@@ -35,12 +35,11 @@ private struct Card: View {
                 Spacer()
                 if now.heart > 0 { Heart(now.heart) }
             }
-            HStack(alignment: .firstTextBaseline) {
-                Number(now.far, now.unit)
-                Spacer()
-                Clock(now: now).font(.system(size: 30, weight: .bold)).multilineTextAlignment(.trailing)
-                Spacer()
-                Number(now.pace, "/\(now.unit)")
+            /* a running clock takes all the room it can get, so each number has a third */
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Number(now.far, now.unit).frame(maxWidth: .infinity, alignment: .leading)
+                Clock(now: now).font(.system(size: 28, weight: .bold)).multilineTextAlignment(.center).frame(maxWidth: .infinity)
+                Number(now.pace, "/\(now.unit)").frame(maxWidth: .infinity, alignment: .trailing)
             }
         }
         .padding(16)
@@ -51,7 +50,7 @@ private struct Clock: View {
     let now: RunCard.ContentState
     var body: some View {
         /* it counts by itself, so the card doesn't have to be redrawn every second */
-        Group { if now.paused { Text(now.time) } else { Text(timerInterval: now.zero...now.zero.addingTimeInterval(86400), countsDown: false) } }.monospacedDigit().lineLimit(1)
+        Group { if now.paused { Text(now.time) } else { Text(timerInterval: now.zero...now.zero.addingTimeInterval(86400), countsDown: false) } }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.6)
     }
 }
 private struct Number: View {
@@ -59,7 +58,7 @@ private struct Number: View {
     init(_ value: String, _ unit: String, small: Bool = false) { self.value = value; self.unit = unit; self.small = small }
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(value).font(small ? .title3.bold() : .system(size: 30, weight: .bold)).monospacedDigit()
+            Text(value).font(small ? .title3.bold() : .system(size: 28, weight: .bold)).monospacedDigit().minimumScaleFactor(0.6)
             Text(unit).font(.footnote.weight(.medium)).opacity(0.7)
         }.lineLimit(1)
     }

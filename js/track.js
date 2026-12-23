@@ -141,13 +141,18 @@ export function recorder({ type = 'run', kg = 70, unit = 'km', autoPause = true,
       if (acc <= GOOD * 1.5) keep(f.t, at);
     },
 
-    /* n: steps since the start; metres: how far they went, when the phone knows. Indoors they give the distance */
+    /* n: steps since the start; metres: how far they went, when the phone knows. Indoors they give the distance.
+       Some phones only report new steps, some in batches, and none while they sleep. So a gap says nothing until it is clear how many steps fell into it */
     steps(n, t, metres) {
-      if (mode === 'idle' || mode === 'done') return; now = Math.max(now, t); const more = Math.max(0, n - stepSeen), dt = (t - stepT) / 1000, far = metres != null ? Math.max(0, metres - base) : more * (stride || (type === 'run' ? .95 : .7));
-      if (more) { if (stepT && dt > .5 && dt < 30) { const c = more / dt * 60; cadence = Math.round(cadence ? cadence * .6 + c * .4 : c); } stepT = t; stepSeen = n; } else if (t - stepT > 6000) cadence = 0;
-      if (metres != null) base = Math.max(base, metres); if (mode === 'pause') return; steps += more; if (!indoor) return;
-      if (autoPause) { if (mode === 'on' && t - (stepT || t0) > 6000) { hold('auto', stepT || t0); tell('auto', 'Paused.'); } else if (mode === 'auto' && more > 0) { go(Math.max(since, t - 1000)); tell('auto', 'Resumed.'); } }
-      if (mode !== 'on' || !far) return; gain(far, t); speed += (cadence / 60 * far / Math.max(1, more) - speed) * .4; if (!pts.length || t - t0 - pts.at(-1)[8] * 1000 >= 4000) keep(t);
+      if (mode === 'idle' || mode === 'done') return; now = Math.max(now, t); const more = Math.max(0, n - stepSeen), far = metres != null ? Math.max(0, metres - base) : more * (stride || (type === 'run' ? .95 : .7));
+      if (indoor && autoPause) {
+        const quiet = t - (stepT || t0), busy = more / (cadence > 60 ? cadence / 60 : type === 'run' ? 2.6 : 1.7) * 1000, waited = mode === 'auto';   // ms without news, and how much of that these steps took
+        if (mode === 'on' && quiet > 6000 && quiet - busy > 4000) { hold('auto', stepT || t0); if (!more) tell('auto', 'Paused.'); }
+        if (mode === 'auto' && more) { go(Math.max(since, t - busy)); if (waited) tell('auto', 'Resumed.'); }
+      }
+      const dt = (t - stepT) / 1000; if (more) { if (stepT && dt > .5 && dt < 30) { const c = more / dt * 60; cadence = Math.round(cadence ? cadence * .6 + c * .4 : c); } stepT = t; stepSeen = n; } else if (t - stepT > 6000) cadence = 0;
+      if (metres != null) base = Math.max(base, metres); if (mode === 'pause') return; steps += more; if (!indoor || mode !== 'on' || !far) return;
+      gain(far, t); speed += (cadence / 60 * far / Math.max(1, more) - speed) * .4; if (!pts.length || t - t0 - pts.at(-1)[8] * 1000 >= 4000) keep(t);
     },
     heart(b, t) { if (mode === 'idle' || mode === 'done' || !(b >= 30 && b <= 240)) return; now = Math.max(now, t); bpm = Math.round(b); bpmT = t; if (mode === 'on') { bpmSum += b; bpmN++; bpmMax = Math.max(bpmMax, bpm); } },
 
