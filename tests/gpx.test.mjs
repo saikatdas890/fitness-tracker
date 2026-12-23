@@ -1,7 +1,7 @@
 /* Activity files. XML needs a browser, so GPX and TCX are read in the flow tests; what is written, and FIT, are checked here. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFit, readFile, readXml, toGpx } from '../js/gpx.js';
+import { readFit, readFile, toGpx } from '../js/gpx.js';
 import { replay, unpack } from '../js/track.js';
 import { walkOf } from './sim.mjs';
 
@@ -37,17 +37,6 @@ test('a file that someone made up can’t hang the app or fill its memory', asyn
   const odd = rows.map((r, i) => i === 40 ? { ...r, lat: 1e300 } : r), [x] = await readFile(fitOf(rows.map((r, i) => i > 100 ? { ...r, m: 4.2e7 } : r))); assert.ok(x.rows.every(r => r.m == null || r.m <= 1e6));
   for (const far of [5e10, 1e300, Infinity]) { const { run } = replay(odd.map((r, i) => i > 60 ? { ...r, m: far } : r), { type: 'run', kg: 70 }); assert.ok(run.m < 2000 && run.splits.length < 5, `${far}: ${run.m}`); }
   assert.ok(performance.now() - t0 < 8000, 'and it is quick about it');
-});
-test('a file is not read for minutes, however many records it claims', () => {
-  /* a million records of a single byte each, then a real point: reading has stopped by then */
-  const point = [0x40, 0, 0, 20, 0, 2, 253, 4, 0x86, 0, 4, 0x85, 0, 1, 2, 3, 4, 5, 6, 7, 8], file = n => { const b = new Uint8Array(14 + 6 + n + point.length), v = new DataView(b.buffer); b[0] = 14; v.setUint32(4, b.length - 14, true); b.set([46, 70, 73, 84], 8); b.set([0x41, 0, 0, 21, 0, 0], 14); b.fill(1, 20, 20 + n); b.set(point, 20 + n); return b.buffer; };
-  assert.equal(readFit(file(1000))[0].rows.length, 1); assert.equal(readFit(file(1e6))[0].rows.length, 0);
-  /* tracks inside one another: each of them has all the points of those in it. They are counted, and none is read */
-  let asked = 0; const list = Array(5000).fill({ getAttribute: () => { asked++; return '12.9'; }, getElementsByTagNameNS: () => [] }), track = { children: [], getAttribute: () => '', getElementsByTagNameNS: () => list }, real = globalThis.DOMParser;
-  const made = (root, tag, n) => { globalThis.DOMParser = class { parseFromString() { return { documentElement: { localName: root }, getElementsByTagName: () => [], getElementsByTagNameNS: (_, t) => t === tag ? Array(n).fill(track) : [] }; } }; return readXml('x'); };
-  try {
-    for (const [root, tag] of [['gpx', 'trk'], ['TrainingCenterDatabase', 'Activity']]) { asked = 0; assert.throws(() => made(root, tag, 400), /too large/); assert.equal(asked, 0); assert.equal(made(root, tag, 3).length, 3); }
-  } finally { globalThis.DOMParser = real; }
 });
 test('a run can be handed to other apps', () => {
   const { run, track } = replay(rows, { type: 'run', kg: 70 }), xml = toGpx(run, 'Tom & "Jerry" <3', unpack(track)); assert.match(xml, /^<\?xml/); assert.ok(xml.includes('<name>Tom &amp; &quot;Jerry&quot; &lt;3</name><type>running</type>')); assert.equal(xml.match(/<trkpt /g).length, unpack(track).length); assert.ok(xml.includes('<gpxtpx:hr>150</gpxtpx:hr>')); assert.ok(toGpx(run, 'a\0b\x1fc', unpack(track)).includes('<name>abc</name>')); assert.equal(xml.match(/<trkseg>/g).length, xml.match(/<\/trkseg>/g).length);

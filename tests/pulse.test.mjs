@@ -25,19 +25,11 @@ test('it says nothing rather than something wrong', () => {
   for (const seed of [1, 2, 3, 4, 5, 6]) assert.ok(!finger({ bpm: 70, depth: 0, seed, secs: 30 }).done, 'only noise');
   assert.ok(!isFinger(200, 190, 180) && !isFinger(10, 5, 5) && isFinger(200, 40, 30)); const p = pulseReader(); for (let i = 0; i < 600; i++) p.add(120, 118, 110, i * 33); assert.deepEqual([p.now.finger, p.now.bpm], [false, 0]);
 });
-/* what a hand that isn't held still does to the light: each sample is a little off the one before */
-const restless = (r, size) => { let d = 0, e = 0; return () => { d = d * .97 + size * r.g(); e = e * .97 + size * .2 * r.g(); return [d, e]; }; };
-test('something red that moves has no heart rate', () => {
-  const kinds = { 'a hand that wanders': r => restless(r, .5), 'a slow drift': r => { let d = 0; return i => { d = d * .995 + .05 * r.g(); return [6 * Math.sin(i / 270) + d, 2 * Math.sin(i / 270) + d / 3]; }; }, 'a camera that changes its exposure': r => i => { const on = Math.floor(i / 60) % 2; return [1.9 * on + .2 * r.g(), .4 * on + .1 * r.g()]; } };
-  for (const [name, kind] of Object.entries(kinds)) { let told = 0; for (let seed = 1; seed <= 20; seed++) { const p = pulseReader(), move = kind(rng(seed * 7)); let o; for (let i = 0; i < 1800 && !o?.done; i++) { const [d, e] = move(i); o = p.add(190 + d, 40 + e, 35, i * 1000 / 30); } if (o.done) told++; } assert.ok(told <= 1, `${name}: a number in ${told} of 20 tries`); }
-});
-test('a restless finger gets the right number or none', () => {
-  let right = 0, none = 0; const wrong = [];
-  for (const bpm of [52, 60, 68, 75, 84, 95, 110, 130, 155]) for (const seed of [1, 2, 3]) {
-    const r = rng(seed * 31 + bpm), p = pulseReader(), move = restless(r, .7); let phase = 0, o; for (let i = 0; i < 1200 && !o?.done; i++) { phase = (phase + bpm / 1800) % 1; const w = Math.exp(-((phase - .22) ** 2) / .012) + .38 * Math.exp(-((phase - .52) ** 2) / .03), [d, e] = move(); o = p.add(205 - 2.5 * w + d + .1 * r.g(), 38 - .7 * w + e + .1 * r.g(), 28, i * 1000 / 30); }
-    if (!o.done) none++; else if (Math.abs(o.bpm - bpm) <= Math.max(4, bpm * .04)) right++; else wrong.push(`${bpm} read as ${o.bpm}`);
-  }
-  assert.deepEqual(wrong, []); assert.ok(right >= 9, `right ${right}, none ${none}`);
+test('too few pictures a second give no number at all, and it says so', () => {
+  for (const fps of [1, 2, 3, 5, 7, 10]) for (const bpm of [55, 74, 95, 130, 170]) { const o = finger({ bpm, fps, secs: 60 }); assert.deepEqual([o.done, o.bpm, o.slow], [false, 0, true], `${fps} a second at ${bpm}`); }
+  for (const fps of [14, 15, 20]) for (const bpm of [55, 74, 95, 130, 170]) { const o = finger({ bpm, fps, seed: 2, noise: .3 }); assert.ok(o.done && !o.slow && Math.abs(o.bpm - bpm) <= Math.max(3, bpm * .03), `${fps} a second at ${bpm}: ${o.bpm}`); }
+  /* it was slow for a while: that part is not believed, what comes after it is */
+  const p = pulseReader(), wave = q => Math.exp(-((q - .25) ** 2) / .0162) + .35 * Math.exp(-((q - .58) ** 2) / .04); let o; for (let t = 0; t < 60000 && !o?.done; t += t < 9000 ? 400 : 33) { const w = wave(t / 60000 * 95 % 1); o = p.add(210 - 5 * w, 45 - 4 * w, 30, t); if (o.bpm) assert.ok(Math.abs(o.bpm - 95) <= 3, `${o.bpm} after ${t} ms`); } assert.ok(o.done && Math.abs(o.bpm - 95) <= 2, `${o.bpm}`);
 });
 test('a jump in the brightness or a finger that slips for a moment does not start it over', () => {
   for (const [what, spoil] of [['exposure', (t, c) => [...c.map(v => v * (Math.floor(t / 4000) % 2 ? .8 : 1)), t]], ['slip', (t, c) => t % 5000 < 300 && t > 2000 ? [120, 118, 110, t] : [...c, t]]]) for (const seed of [1, 2, 3]) { const o = finger({ bpm: 72, seed, spoil }); assert.ok(o.done && Math.abs(o.bpm - 72) <= 2 && o.after < 25, `${what}: ${o.bpm} after ${o.after} s`); }

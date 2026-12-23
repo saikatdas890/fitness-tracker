@@ -22,9 +22,10 @@ const ALLOW = phone ? 'Turn on the camera for Fit Tracker in Settings, under Pri
   : APPLE ? `Tap Try again, then Allow. If your iPhone doesn’t ask, open Settings, Apps, ${OTHER ? 'this browser, and turn on Camera' : 'Safari, Camera, and choose Ask'}.` : 'Tap Try again and allow it. If nothing is asked, allow the camera in the site settings, next to the address.';
 const STUCK = {
   refused: ['The camera is off', ALLOW], missing: ['No camera found', 'You can still tap along with your pulse, or type it in.'],
-  busy: ['The camera didn’t start', 'Another app or a call may be using it. Close that and try again.'],
+  busy: ['The camera can’t be used right now', 'Another app or a call may be using it. Close that and try again.'],
   blank: ['The camera gives no picture', `Close ${phone ? 'the app' : APPLE && !OTHER ? 'Safari' : 'the browser'} completely, open this again and try once more.`],
-  away: ['The camera went off', 'It only runs while this screen is open.'], weak: ['No steady pulse found', 'Warm your hands, rest your arm on a table and press only lightly. Then try again.']
+  away: ['The camera went off', 'It only runs while this screen is open.'], weak: ['No steady pulse found', 'Warm your hands, rest your arm on a table and press only lightly. Then try again.'],
+  slow: ['The camera is too slow right now', 'It sends so few pictures that heartbeats get lost between them. Close other apps, go where it is bright, and try again.']
 };
 const Ways = ({ go, onWay }) => html`<div class="acts">${go}<button type="button" class="btn wide" onClick=${() => onWay('tap')}>Tap along with your pulse</button><button type="button" class="btn wide" onClick=${() => onWay('type')}>Type it in</button></div>`;
 
@@ -33,20 +34,23 @@ function Measure({ lens, onDone, onAgain, onWay, onStop }) {
   const video = useRef(), [now, setNow] = useState(null), [stuck, setStuck] = useState(null), [light, setLight] = useState(null), [on, setOn] = useState(false), [slow, setSlow] = useState(false);
   useEffect(() => {
     const reader = pulseReader(), c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }), t0 = performance.now(); c.width = c.height = 32;
-    let cam = null, gone = false, id = 0, heard = 0, drawn = 0, began = 0, lit = 0;
+    let cam = null, gone = false, id = 0, heard = 0, drawn = 0, began = 0, lit = 0, fresh = 0, poor = 0, taken = 0, was = '';   // heard: the last picture that was announced; fresh: the last new one; poor: since when too few come; taken: since when something else has the camera
     const stop = why => { if (gone) return; gone = true; clearInterval(timer); video.current?.cancelVideoFrameCallback?.(id); cam?.stop(); document.removeEventListener('visibilitychange', hide); if (why) setStuck(why); };
     const hide = () => { if (document.hidden && cam) stop({ why: 'away' }); };
-    function look() {
+    function look(announced) {
       const v = video.current, t = performance.now(); if (gone || !v?.videoWidth) return; if (!began) { began = t; setOn(true); }   // the time of a picture is when it is seen here: Safari doesn't say when the camera took it
       const w = v.videoWidth, h = v.videoHeight; x.drawImage(v, w * .2, h * .2, w * .6, h * .6, 0, 0, 32, 32); const p = x.getImageData(0, 0, 32, 32).data; let r = 0, g = 0, b = 0, rough = 0;
-      for (let i = 0; i < p.length; i += 4) { r += p[i]; g += p[i + 1]; b += p[i + 2]; if (i % 128 < 124) rough += Math.abs(p[i + 1] - p[i + 5]); } const n = p.length / 4, s = reader.add(r / n, g / n, b / n, t, rough / 992);
-      if (s.done) { navigator.vibrate?.(60); stop(); onDone(s.bpm); return; } if (t - drawn > 120) { drawn = t; setNow({ ...s }); }
+      for (let i = 0; i < p.length; i += 4) { r += p[i]; g += p[i + 1]; b += p[i + 2]; if (i % 128 < 124) rough += Math.abs(p[i + 1] - p[i + 5]); }
+      const n = p.length / 4, is = `${r} ${g} ${b}`, same = !announced && is === was; was = is; if (!same || r + g + b < 6 * n) fresh = t; if (same && reader.now.finger) return;   // fetched a second time
+      const s = reader.add(r / n, g / n, b / n, t, rough / 992); if (s.done) { navigator.vibrate?.(60); stop(); onDone(s.bpm); return; }
+      poor = s.slow ? poor || t : 0; if (poor && t - poor > 6000) return stop({ why: 'slow' }); if (t - drawn > 120) { drawn = t; setNow({ ...s }); }
     }
-    const frame = () => { if (gone) return; heard = performance.now(); id = video.current.requestVideoFrameCallback(frame); look(); };
+    const frame = () => { if (gone) return; heard = performance.now(); id = video.current.requestVideoFrameCallback(frame); look(true); };
     /* where pictures are not announced, or no longer, they are fetched */
     const timer = setInterval(() => {
-      const t = performance.now(); if (cam && t - heard > 250) look(); if (!began && t - t0 > 1500) setSlow(true);
-      if (cam ? !began && t - lit > 8000 : t - t0 > 25000) stop({ why: cam ? 'blank' : 'busy' }); if (began && t - began > 60000 && !reader.now.bpm) stop({ why: 'weak' });
+      const t = performance.now(); if (cam && t - heard > 250) look(false); if (!began && t - t0 > 1500) setSlow(true);
+      if (cam ? !began && t - lit > 8000 : t - t0 > 25000) stop({ why: cam ? 'blank' : 'busy' }); if (!began) return;
+      taken = cam.stream.getVideoTracks()[0].muted && t - heard > 500 ? taken || t : 0; if (taken && t - taken > 4000) stop({ why: 'busy' }); if (t - fresh > 5000) stop({ why: 'blank' }); if (t - began > (reader.now.bpm ? 120000 : 60000)) stop({ why: 'weak' });   // a call takes the camera away, and sometimes it just freezes
     }, 33);
     lens.then(async l => {
       if (gone) return l.stop(); cam = l; lit = performance.now(); const [track] = l.stream.getVideoTracks(); track.addEventListener('ended', () => stop({ why: 'busy' })); document.addEventListener('visibilitychange', hide);
@@ -58,7 +62,7 @@ function Measure({ lens, onDone, onAgain, onWay, onStop }) {
   if (stuck) { const [title, body] = STUCK[stuck.why]; return html`<div class="state"><div role="alert"><h3 class="t-3">${title}</h3><p class="dim">${body}</p>${stuck.said && stuck.why === 'busy' && html`<p class="t-foot dim">${stuck.said}</p>`}</div>
     <${Ways} onWay=${onWay} go=${stuck.why !== 'missing' && html`<button type="button" class="btn go wide" onClick=${onAgain}>Try again</button>`} /></div>`; }
   const held = now?.finger, left = Math.max(1, Math.ceil(15 - (now?.secs || 0))), wave = now?.wave || [], lamp = light !== false;
-  const [say, more] = !on ? ['Starting the camera', slow ? 'Tap Allow when your phone asks for it.' : ''] : held ? now.secs > 24 ? ['Press a little more lightly', 'Rest your hand on something and keep it still.'] : ['Hold still', now.secs < 15 ? `${left} ${left === 1 ? 'second' : 'seconds'} left` : 'Almost there']
+  const [say, more] = !on ? ['Starting the camera', slow ? 'Tap Allow when your phone asks for it.' : ''] : held ? now.secs > 24 ? ['Press a little more lightly', 'Rest your hand on something and keep it still.'] : ['Hold still', now.slow ? 'The camera is slow at the moment.' : now.secs < 15 ? `${left} ${left === 1 ? 'second' : 'seconds'} left` : 'Almost there']
     : now?.dark ? ['Too dark', lamp ? 'Move your finger until the light shines through it.' : 'Go where it is brighter, or hold your finger towards a lamp.'] : ['Put a fingertip on the camera', `${lamp ? 'Cover the lens next to the light, which can get warm.' : 'The light can’t be turned on here, so stay where it is bright.'} The circle turns red when it is right.`];
   return html`<div class="state pulse c-heart"><div class=${cx('beat', on && 'live', held && 'held')}><${Ring} value=${held ? Math.min(1, now.secs / 15) : 0} of=${1} size=${230} width=${10} good /><div class="eye"><video ref=${video} playsinline muted aria-label="What the camera sees"></video></div>
       <div>${held && now.bpm ? html`<b class="num">${now.bpm}</b><span>bpm</span>` : !on && html`<${Icon} name="heartbeat" w="fill" size=${54} />`}</div></div>
