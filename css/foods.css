@@ -1,0 +1,52 @@
+/* styles for the foods screens; tokens and shared parts live in app.css */
+
+/* ---------- foods tab ---------- */
+.found { margin-top: 16px; }
+.page .empty { text-wrap: balance; }
+.see { margin-block: -12px; }   /* a tall touch target without a taller heading */
+
+/* a page inside the tab: a back button at the top left, so the title starts below it */
+.level .title { margin-top: 0; }
+.level .title > div { padding-right: 0; }
+.level > .page { animation: go-in .32s var(--ease); }
+.returned > .page { animation: go-back .32s var(--ease); }
+@keyframes go-in { from { transform: translateX(28px); opacity: 0; } }
+@keyframes go-back { from { transform: translateX(-28px); opacity: 0; } }
+.back { position: fixed; z-index: 21; top: calc(var(--safe-t) + 8px); left: var(--gap); }
+.order { display: flex; justify-content: space-between; align-items: center; padding: 0 4px; margin: -8px 0 6px; font-size: .9375rem; }
+.order select { field-sizing: content; }   /* as wide as the chosen order, not the longest one */
+
+/* ---------- forms ---------- */
+.form { display: grid; gap: 24px; }
+.form > div { min-width: 0; }
+.form h3 { padding: 0 16px 8px; font-size: .9375rem; font-weight: 600; color: var(--ink2); }
+.form .seg { margin-bottom: 12px; }
+.form .seg input, .food-h + .stack .seg input { inset: -6px 0; }   /* 44 px to tap */
+.form .note .text-btn { min-height: 36px; padding: 0; font-weight: 600; }
+.form input[list]::-webkit-calendar-picker-indicator { display: none !important; }
+
+/* an ingredient: name and calories over its amount */
+.part { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding-block: 12px; }
+.part .val { align-self: start; max-width: none; }
+.part .ico { justify-self: end; }
+/* the running total beside the main button */
+.tally { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tally > div { display: grid; min-height: 42px; padding-left: 4px; }
+
+/* ---------- scanning ---------- */
+.lens { position: relative; aspect-ratio: 1; border-radius: var(--r3); overflow: hidden; background: #000; }
+.lens video { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
+.lens video.on { opacity: 1; }
+.lens .ico { position: absolute; right: 12px; bottom: 12px; width: 44px; height: 44px; }
+.lens .ico[aria-pressed=true] { background: var(--btn); color: var(--on); }
+.aim { display: grid; place-content: center; min-height: 60px; padding-top: 6px; text-align: center; text-wrap: balance; }   /* room for the longest hint, so the sheet keeps its height */
+.btn.type { display: flex; margin: 8px auto 0; min-height: 44px; padding-inline: 20px; }
+
+@media (min-width: 1000px) {
+  .lens { aspect-ratio: 4 / 3; }
+  .back { left: calc(284px + max(0px, (100vw - 1260px) / 2)); }
+  /* two rows side by side, so a name stays close to its value */
+  .list.pair:has(> :nth-child(2)) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .list.pair > .row.tint { grid-column: 1 / -1; justify-content: center; }
+  .list.pair > :nth-child(2)::before, .list.pair > :nth-child(2) > .row::before { content: none; }
+}

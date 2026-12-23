@@ -1,0 +1,77 @@
+/* styles for the add screens; tokens and shared parts live in app.css */
+
+/* ---------- the meal as a title that opens a menu ---------- */
+.sheet-bar h2 small { display: block; font-size: .8125rem; font-weight: 400; line-height: 1.3; color: var(--ink2); }
+.pull { position: relative; display: inline-flex; border-radius: var(--r1); }
+.pull span { display: inline-flex; align-items: center; gap: 5px; }
+.pull .i { color: var(--ink2); }
+.pull select { position: absolute; inset: -11px -14px; width: calc(100% + 28px); opacity: 0; appearance: none; cursor: pointer; font-size: 1.0625rem; }
+.pull select option { color: initial; }
+.pull:has(:focus-visible) { outline: 3px solid var(--link); outline-offset: 4px; }
+
+/* ---------- search, ways to add ---------- */
+.sheet-body { scroll-padding-block: 28px; }                              /* a field stays clear of the edges when the keyboard brings it into view */
+.sheet-body:has(> .find) { scroll-padding-top: 72px; }
+@media (pointer: coarse) { .search input:focus-visible { outline: none; } }   /* on a phone the caret and the keyboard show where typing goes */
+.find { position: sticky; top: -8px; z-index: 3; margin: -8px calc(var(--gap) * -1) 0; padding: 8px var(--gap) 12px; background: var(--bg); }
+.ways { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 10px; margin-bottom: 18px; }
+.ways button { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 76px; color: var(--link); font-size: .8125rem; font-weight: 500; letter-spacing: 0; transition: transform .12s, background .12s; }
+.ways button:active { transform: scale(.96); background: var(--fill2); }
+.offer { margin-top: 14px; }
+.cap { padding: 0 16px 8px; }
+.nothing { padding: 36px 24px 28px; display: grid; gap: 6px; text-align: center; text-wrap: balance; }
+.list.more { margin-top: 14px; }
+
+/* ---------- a food to choose: tap the row for details, the round button to add it at once ---------- */
+.choice { display: flex; align-items: center; }
+.choice > .row { flex: 1; min-width: 0; min-height: 60px; padding-block: 8px; padding-right: 8px; }
+.choice > .row:active, .choice > .row:hover { background: none; }
+.choice:has(> .row:active) { background: var(--fill); }
+@media (hover: hover) { .choice:has(> .row:hover) { background: color-mix(in srgb, var(--fill) 50%, transparent); } }
+.swipe > .choice { flex: 0 0 100%; scroll-snap-align: start; }
+.plus { position: relative; flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 32px; height: 32px; margin-right: 14px; padding: 0 8px; border-radius: var(--pill); background: var(--fill); color: var(--link); font-size: .9375rem; font-weight: 600; font-variant-numeric: tabular-nums; transition: background .15s, color .15s, transform .12s; }
+.plus::after { content: ""; position: absolute; inset: -14px -14px -14px -10px; }   /* touch target as tall as the row */
+.plus:active { transform: scale(.9); }
+.plus.on { background: var(--btn); color: var(--on); }
+
+/* ---------- what has been collected ---------- */
+.tray-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tray-sum { flex: 1; min-width: 0; min-height: 50px; padding-left: 4px; border-radius: var(--r1); }
+.tray-sum > span { display: grid; }
+.tray-sum b { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+.tray-sum b .i { color: var(--ink2); }
+.tray > .list { max-height: min(44dvh, 380px, 100dvh - 200px); overflow-y: auto; overscroll-behavior: contain; margin: 4px 0 12px; }
+
+/* ---------- a food with its amount ---------- */
+.item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; padding-block: 12px; }
+.item .name { position: relative; display: grid; gap: 1px; min-height: 24px; }
+button.name::after { content: ""; position: absolute; inset: -11px 0 -9px; }
+.item .val { align-self: start; max-width: none; }
+.item .ico { justify-self: end; }
+.two-values { grid-column: 1 / -1; color: var(--ink2); }
+.two-values .text-btn { min-height: 36px; padding: 0; font-weight: 500; }
+
+.unit-pick select { field-sizing: content; }   /* as wide as the chosen measure, not the longest one */
+.portion .stepper input:focus-visible { outline: none; background: var(--fill2); border-radius: var(--r1); }
+.portion .stepper button { position: relative; }
+.portion .stepper button::after { content: ""; position: absolute; inset: -4px -3px; }   /* 44 px to tap */
+.row .in { text-overflow: ellipsis; }
+
+/* ---------- one food ---------- */
+.food-h { padding: 0 0 14px; }
+.row:not(.item) > .portion { margin-left: auto; }
+.sheet.food .big small { font-size: 1.0625rem; font-weight: 600; letter-spacing: normal; }
+.facts .row { min-height: 44px; }
+.facts .share { width: 52px; text-align: right; }
+
+/* ---------- a meal ---------- */
+.meal-h { display: flex; align-items: center; gap: 14px; padding: 0 4px; }
+.meal-h img { width: 76px; height: 76px; border-radius: var(--r2); object-fit: cover; background: var(--fill); }
+.date-row .shown { flex: 1; min-width: 0; height: 32px; line-height: 32px; padding-right: 20px; text-align: right; }
+.date-row .in { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+
+/* ---------- calories typed in ---------- */
+.big-in { display: flex; justify-content: center; align-items: baseline; gap: 6px; padding: 18px; cursor: text; }
+.big-in input { min-width: 1ch; max-width: 6ch; padding: 0; border: 0; background: none; text-align: center; font-size: 3rem; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.big-in input:focus-visible { outline: none; }
+.big-in span { font-weight: 600; color: var(--ink2); }

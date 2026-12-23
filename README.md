@@ -1,3 +1,143 @@
 # Fitness Tracker
 
-Food, runs, walks and heart rate in one place. Being built.
+Runs, walks, heart rate and Indian meals in one place. It opens at <https://saikatdas890.github.io/fitness-tracker/>.
+
+<p><img src="screenshots/activity-light.png" width="210" alt="Activity: this week's distance, starting a run or a walk, heart rate and steps"> <img src="screenshots/run-light.png" width="210" alt="One run with its route, numbers and splits"> <img src="screenshots/today-light.png" width="210" alt="Today: calories left, with those burned in activity added, and meals"> <img src="screenshots/activity-dark.png" width="210" alt="Activity in dark mode"></p>
+
+There are two versions with the same screens and the same code: a web app, and an [iPhone app](ios/README.md) that also records with the phone locked. Neither needs an account or a server.
+
+It grew out of [Calorie Tracker](https://github.com/saikatdas890/calorie-tracker), which stays as it is.
+
+## What it does
+
+- Records runs and walks: distance, time, pace, climb, calories, splits and the route on a map
+- Starts by itself when you set off, pauses when you stand still, and speaks your time at every kilometre
+- Shows splits, charts of pace, height and heart rate, zones, your bests, and how each week went
+- Reads your heart rate from a fingertip on the camera
+- Imports GPX, TCX and FIT files from Strava, Garmin and others, and exports GPX
+- Logs meals from a photo, a description, a search over 1,200 foods and dishes, or the barcode on a pack
+- Adds what you burned to the day's calories, and compares meals with the ICMR-NIN 2020 allowances
+- Logs water and weight, and shows how a week, a month or three months went
+
+## What each version can do
+
+| | Web app | iPhone app |
+| --- | --- | --- |
+| Record with the screen on | Yes | Yes |
+| Record with the phone locked | No, browsers can't | Yes |
+| Notice a walk or run without being opened | No | Yes, if you allow location always |
+| Heart rate from the camera | Yes | Yes |
+| Heart rate from a Bluetooth strap or band | No | Yes |
+| Apple Watch and Apple Health | No | Yes |
+| Steps of the day | No | Yes |
+| Meals, photos, barcodes, offline use | Yes | Yes |
+
+## Put the web app on your phone
+
+- **iPhone:** open the site in Safari, tap **Share**, then **Add to Home Screen**. The app on the Home Screen keeps its own data, apart from Safari.
+- **Android:** open the site in Chrome, then **Settings > Install the app** in the app.
+
+While it records, keep it on screen. It stops the screen from turning off by itself, and the lock button gives you a black screen that ignores your pocket.
+
+## How it measures
+
+- **Distance** combines the positions of the phone with the speed it measures from the satellites. In simulated runs it was within 1% under an open sky and within 2% between tall buildings. Real streets can be worse.
+- **Indoors**, distance comes from counted steps, so it is a rough guide.
+- **Calories** follow the ACSM equations for walking and running, corrected for slopes, and leave out what your body burns at rest.
+- **Heart rate from the camera** looks for the beat in the colour of a fingertip. It shows a number only when several looks agree. It is an estimate for your own interest, not a medical reading.
+- **Zones** use a highest heart rate of 208 minus 0.7 times your age, unless you set your own.
+
+## Where your data is kept
+
+What you record stays in this browser, or in the iPhone app, on this device. It does not sync, and clearing the browser's data for the site deletes it.
+
+These things leave the device: photos and descriptions of meals, if you choose Gemini or Claude to read them; the number on a pack, which is looked up at Open Food Facts; and requests for map pictures, from which OpenFreeMap can tell which area you look at. Maps can be turned off.
+
+**Settings > Your data** saves everything to one file, restores it, exports CSV files, and deletes everything. A backup from Calorie Tracker can be restored here too. When both sites are open in the same browser, the first start copies the meals by itself.
+
+## Run it
+
+It is a static site without a build step. Serve the folder with any web server:
+
+```sh
+python3 -m http.server 8000
+```
+
+Then open <http://localhost:8000>. Browsers only share the location with secure pages, which `localhost` counts as.
+
+## Publish it on GitHub Pages
+
+1. After any change, update the list of files that phones keep. Without this step, people who have the app never get the change.
+
+   ```sh
+   node tools/build_sw.mjs
+   ```
+
+2. Run the tests. They fail if step 1 was forgotten. They need Node 22 and nothing else.
+
+   ```sh
+   node --test "tests/*.test.mjs"
+   ```
+
+3. Push to `main`. In the repository, **Settings > Pages** is set to **Deploy from a branch**, `main`, `/ (root)`.
+
+## Reading photos of meals
+
+Choose who reads them in the app under **Settings > Photo reading**.
+
+| | On this device (default) | Google Gemini | Claude |
+| --- | --- | --- | --- |
+| Cost | Free | Free key, with Google's usage limits | Paid key, billed by Anthropic |
+| Needs a key | No | Yes, from [Google AI Studio](https://aistudio.google.com/apikey) | Yes, from the [Anthropic Console](https://platform.claude.com/settings/keys) |
+| Where the photo goes | Nowhere | Google, which may use free-key content to improve its products | Anthropic |
+| Dishes | Suggests up to 8, you tap the right ones | Names them | Names them |
+| Portions | Your usual amount or one serving, which you adjust | Estimated from the photo | Estimated from the photo |
+
+Keys are kept on the device and sent only to the company they belong to. Never commit a key to this repository. All GitHub Pages sites under one username share a web address, so any page there can read a stored key. Use a separate key, and give a paid one a low spending limit.
+
+The reader on the device is described in the [Calorie Tracker readme](https://github.com/saikatdas890/calorie-tracker#how-well-the-on-device-reader-does).
+
+## Files
+
+| Path | Purpose |
+| --- | --- |
+| `index.html`, `css/`, `fonts/` | The page, its styles and the font |
+| `js/app.js` | Starts the app and draws the tabs |
+| `js/views/`, `js/sheets/` | The four tabs, and everything that opens on top of them |
+| `js/track.js` | Turns positions into a run: distance, pace, stops, climb, splits, calories. Also runs inside the iPhone app |
+| `js/live.js`, `js/steps.js`, `js/phone.js` | The recording in progress, counting steps, and the bridge to the iPhone app |
+| `js/pulse.js` | Heart rate from the colour of a fingertip |
+| `js/move.js`, `js/map.js`, `js/gpx.js` | Words and numbers about activities, the map, activity files |
+| `js/store.js`, `js/disk.js`, `js/model.js` | What is saved, where, and the checks it passes |
+| `js/foods.js`, `js/nutrition.js`, `js/ideas.js`, `js/insights.js` | Food table and search, targets, suggestions, trends |
+| `js/reader.js`, `js/typed.js`, `standalone.js` | Reading photos and descriptions, and the visitor's own keys |
+| `vision-worker.js`, `vision/`, `scan-worker.js`, `vendor/` | The photo reader, the barcode reader and the map program |
+| `js/pwa.js`, `sw.js`, `manifest.webmanifest` | Installing, offline use, updates and shared photos |
+| `foods.json` | Nutrition per 100 g |
+| `ios/` | The iPhone app |
+| `tests/` | Tests for the parts without a screen |
+
+Scripts in `tools/` write `sw.js`, `js/icons.js`, `icon*`, `screenshots/` and `foods.json`. Change the script and not the file.
+
+## Sources
+
+- Energy: American College of Sports Medicine, metabolic equations for walking and running. Slopes: Minetti AE and others, *Energy cost of walking and running at extreme uphill and downhill slopes*, J Appl Physiol 2002. Highest heart rate: Tanaka H and others, *Age-predicted maximal heart rate revisited*, J Am Coll Cardiol 2001.
+- Maps: [OpenFreeMap](https://openfreemap.org), © [OpenMapTiles](https://www.openmaptiles.org/), data from [OpenStreetMap](https://www.openstreetmap.org/copyright).
+- Dishes: [Indian Nutrient Databank](https://github.com/lindsayjaacks/Indian-Nutrient-Databank-INDB-). Vijayakumar A, Dubasi HB, Awasthi A, Jaacks LM, Current Developments in Nutrition, 2024. [doi:10.1016/j.cdnut.2024.103790](https://doi.org/10.1016/j.cdnut.2024.103790)
+- Raw foods: Longvah T and others, *Indian Food Composition Tables 2017*, National Institute of Nutrition, ICMR. A few staples: UK CoFID. Dishes INDB lacks are calculated here from typical recipes.
+- Packs: [Open Food Facts](https://world.openfoodfacts.org), under the [Open Database License](https://opendatacommons.org/licenses/odbl/1-0/).
+
+The food values are changed from the originals. `tools/build_foods.py` lists each change with its reason. The data belongs to its publishers: check their terms before reusing it.
+
+| Software | Licence |
+| --- | --- |
+| [Preact](https://preactjs.com) and [htm](https://github.com/developit/htm) | MIT, Apache 2.0 |
+| [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) | BSD 3-Clause |
+| [Phosphor Icons](https://phosphoricons.com) | MIT |
+| [Inter](https://rsms.me/inter/) | SIL Open Font License 1.1 |
+| [zxing-wasm](https://github.com/Sec-ant/zxing-wasm), built on [ZXing-C++](https://github.com/zxing-cpp/zxing-cpp) | MIT, Apache 2.0 |
+| [TinyCLIP](https://github.com/wkcn/TinyCLIP) and [ONNX Runtime](https://github.com/microsoft/onnxruntime), both from Microsoft | MIT |
+
+## Limits
+
+Distance, calories and heart rate are estimates. Portions read from photos are too, and hidden oil, ghee and sugar are easy to miss. Targets are for adults. Nothing here is medical advice.

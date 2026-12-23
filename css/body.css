@@ -1,0 +1,100 @@
+/* Water, weight, calendar, settings, data and welcome. Tokens and shared parts live in app.css. */
+
+/* ---------- form rows ---------- */
+.sec.first { margin-top: 0; }
+.range { flex-wrap: wrap; }
+.range .in { flex: 0 1 6.5rem; }
+.range .unit, .other .unit { margin-left: -7px; }
+.range .in:placeholder-shown:not(:focus) + .unit { display: none; }      /* "Not set", not "Not set kg" */
+.range .in:focus::placeholder, .other .in:focus::placeholder { color: transparent; }
+.range .why { flex: 1 0 100%; margin-top: -8px; color: var(--warn-text); }
+/* the focus ring follows the list's own corners, which would cut it off */
+.range:first-child:has(.in:focus-visible) { border-top-left-radius: var(--r3); border-top-right-radius: var(--r3); }
+.range:last-child:has(.in:focus-visible), .row:last-child:has(.date:focus-visible) { border-bottom-left-radius: var(--r3); border-bottom-right-radius: var(--r3); }
+
+/* ---------- one large number ---------- */
+.figure { font-size: 3rem; line-height: 1.06; font-weight: 700; letter-spacing: -.042em; font-variant-numeric: tabular-nums; }
+.figure small { font-size: 1.25rem; font-weight: 600; letter-spacing: -.018em; color: var(--ink2); }
+
+/* ---------- water ---------- */
+.glasses { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 48px)); gap: 8px 4px; margin: 14px -4px -2px; }
+.glasses label { position: relative; display: grid; place-items: center; min-height: 48px; border-radius: var(--r1); }
+.glasses input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.glasses label:has(:focus-visible) { outline: 3px solid var(--link); }
+.glasses svg { width: 100%; max-width: 30px; }
+.glasses .track { fill: var(--track); }
+.glasses .level { fill: var(--tint); transition: transform .35s var(--ease); }
+.water .meter { margin-top: 18px; }
+.add-water { margin-top: 12px; }
+.other { display: flex; align-items: center; gap: 12px; padding-block: 10px; margin-block: -10px; }
+
+.week7 { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; }
+.week7 i { display: flex; align-items: flex-end; width: 8px; height: 64px; margin: 0 auto 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.week7 u { width: 100%; border-radius: 4px; background: var(--tint); transition: height .35s var(--ease); }
+.week7 span { font-size: .75rem; font-weight: 600; letter-spacing: 0; color: var(--ink2); }
+.week7 .now span { color: var(--ink); }
+
+/* ---------- weight ---------- */
+.weigh { display: flex; align-items: center; justify-content: space-between; padding: 24px 20px; }
+.weigh .ico { width: 44px; height: 44px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.weigh .figure { display: flex; align-items: baseline; gap: 6px; }
+.fit { position: relative; }
+.fit > span { visibility: hidden; }
+.fit input { position: absolute; inset: 0; width: 100%; padding: 0; border: 0; background: none; text-align: center; }
+.fit input::placeholder { color: var(--ink3); }
+.row .date { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.row .date::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: auto; height: auto; cursor: pointer; }   /* a click anywhere on the row opens the calendar */
+.row:has(.date:focus-visible) { box-shadow: inset 0 0 0 2px var(--link); border-top-left-radius: var(--r2); border-top-right-radius: var(--r2); }
+.goal-row { margin-top: 12px; }
+
+/* ---------- settings ---------- */
+.look { display: grid; gap: 10px; padding-bottom: 8px; }
+.swatches { display: flex; flex-wrap: wrap; justify-content: space-between; }
+.swatches label { width: 44px; height: 44px; display: grid; place-items: center; }
+.swatches input { appearance: none; width: 28px; height: 28px; margin: 0; border-radius: 50%; background: var(--tint); cursor: pointer; }
+.swatches input:checked { box-shadow: 0 0 0 3px var(--card), 0 0 0 5px var(--tint); }
+.about .row { padding-block: 12px; }
+.about .t-sub { margin-top: 2px; }
+
+/* ---------- calendar ---------- */
+.cal { padding: 8px 8px 10px; }
+.cal-h { display: flex; align-items: center; padding-left: 10px; }
+.cal-h h3 { flex: 1; }
+.cal-h button { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; color: var(--link); }
+.cal-h button:active { background: var(--fill); }
+.cal-h button:disabled { color: var(--ink3); }
+.cal-w { display: grid; grid-template-columns: repeat(7, 1fr); padding: 4px 0; text-align: center; font-size: .75rem; font-weight: 600; color: var(--ink2); }
+.cal-p { display: flex; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.cal-p::-webkit-scrollbar { display: none; }
+.cal-p > section { flex: 0 0 100%; min-height: 312px; scroll-snap-align: start; scroll-snap-stop: always; }   /* room for six weeks, so the sheet keeps its height */
+.cal-p ol { display: grid; grid-template-columns: repeat(7, 1fr); }
+.cal-p button { width: 100%; height: 52px; display: grid; justify-items: center; align-content: start; gap: 4px; padding-top: 3px; border-radius: var(--r2); }
+.cal-p b { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 1.125rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.cal-p .now b { color: var(--link); font-weight: 700; }
+.cal-p [aria-pressed=true] b { background: var(--ink); color: var(--card); font-weight: 600; }
+.cal-p button:disabled b { color: var(--ink3); }
+@media (hover: hover) { .cal-p button:enabled:not([aria-pressed=true]):hover b { background: var(--fill); } }
+
+/* ---------- your data ---------- */
+.row:has(input[type=file]:focus-visible), .text-btn:has(:focus-visible) { outline: 3px solid var(--link); outline-offset: -3px; }
+label.row.tint, label.text-btn { cursor: pointer; }
+label.row.tint:active { background: var(--fill); }
+.picks { margin-top: 12px; }
+.picks .row.tint .t-sub, .picks .row.bad .t-sub { font-weight: 400; }
+
+/* ---------- welcome ---------- */
+.hello .sheet-bar h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }   /* the large title says it */
+.hello .sheet-foot { box-shadow: none; }
+.hello .t-large { margin: 24px 0 40px; }
+.hello .kept { margin: -28px 0 32px; }
+.hello .t-large .link { font-weight: inherit; }
+.sheet-foot .text-btn { display: grid; place-items: center; font-weight: 500; }
+.points { display: grid; gap: 26px; max-width: 400px; margin: 0 auto 32px; padding: 0 12px; }
+.points li { display: grid; grid-template-columns: 44px 1fr; gap: 14px; align-items: center; }
+.points .i { color: var(--tint); justify-self: center; }
+.points p { margin-top: 1px; }
+@media (max-height: 800px) { .hello .t-large { margin-top: 0; } .points { gap: 18px; } }
+.step { animation: step-in .32s var(--ease); }
+.step .lead { padding: 0 4px 16px; }
+.step .target { margin-bottom: 20px; }
+@keyframes step-in { from { transform: translateX(48px); opacity: 0; } }

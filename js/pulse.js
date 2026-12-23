@@ -1,0 +1,55 @@
+/* Reads the heart rate from the colour of a fingertip over the camera: with each beat more blood takes in more light. Pure.
+
+     const p = pulseReader();
+     p.add(r, g, b, ms)   the average colour of a video frame, 0 to 255
+       -> { finger, secs: of steady signal, bpm: 0 until there is one, sure: 0 to 1, done, wave: [the last seconds, -1 to 1] }
+
+   Colours are laid out evenly in time, slow drifts are taken off, and the strongest tone with its overtones is the beat.
+   It is only believed when several looks at different moments agree. */
+const RATE = 30, LONG = 10, LEAST = 7, NEED = 14;         // samples a second, seconds looked at, seconds before the first number, seconds before it counts
+const SLOW = 40, FAST = 210;                              // beats a minute that are looked for
+const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1), median = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+const around = (a, half) => { const out = new Float64Array(a.length); let sum = 0, n = 0; for (let i = -half; i < a.length; i++) { if (i + half < a.length) { sum += a[i + half]; n++; } if (i - half - 1 >= 0) { sum -= a[i - half - 1]; n--; } if (i >= 0) out[i] = sum / n; } return out; };   // running average
+
+/* a finger over the lens lets hardly anything through but red */
+export const isFinger = (r, g, b) => r > 28 && r > g * 1.45 && r > b * 1.45;
+
+/* rows: [[ms, value]] in order -> evenly spaced values of the last LONG seconds, without drift and equally strong throughout */
+function even(rows) {
+  const end = rows.at(-1)[0], n = Math.min(LONG * RATE, Math.floor((end - rows[0][0]) / 1000 * RATE)), out = new Float64Array(n); let j = 0;
+  for (let i = 0; i < n; i++) { const t = end - (n - 1 - i) * 1000 / RATE; while (j < rows.length - 2 && rows[j + 1][0] < t) j++; const [a, b] = [rows[j], rows[j + 1]]; out[i] = a[1] + (b[1] - a[1]) * Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0] || 1))); }
+  const base = around(out, Math.round(RATE * .55)), flat = around(out.map((v, i) => v - base[i]), 1), size = around(flat.map(v => v * v), RATE); return flat.map((v, i) => v / Math.sqrt(size[i] + 1e-12));
+}
+/* The beat in a signal: { bpm, sure }. A pulse wave is a tone with overtones, so each possible rate is judged by its own strength and that of its double and triple.
+   sure: the share of everything that moves which belongs to that beat */
+const STEP = .02, LOW = SLOW / 60, TOP = FAST / 60 * 2.2;
+export function beatOf(x) {
+  const n = x.length, count = Math.ceil((TOP - LOW) / STEP), power = new Float64Array(count), hann = Float64Array.from(x, (v, i) => v * (.5 - .5 * Math.cos(2 * Math.PI * i / (n - 1))));
+  for (let k = 0; k < count; k++) { const w = 2 * Math.PI * (LOW + k * STEP) / RATE, c = 2 * Math.cos(w); let a = 0, b = 0; for (let i = 0; i < n; i++) { const s = hann[i] + c * a - b; b = a; a = s; } power[k] = a * a + b * b - c * a * b; }   // one tone at a time (Goertzel)
+  const at = f => power[Math.round((f - LOW) / STEP)] || 0, all = power.reduce((a, v) => a + v, 0) || 1; let best = 0, top = 0;
+  for (let k = 1, f; (f = LOW + k * STEP) <= FAST / 60; k++) { if (power[k] < power[k - 1] || power[k] < power[k + 1]) continue; const two = at(2 * f), three = at(3 * f); if (power[k] < .3 * Math.max(two, three)) continue;   // its overtones are louder: this is half or a third of the beat
+    const v = Math.sqrt(power[k]) + .6 * Math.sqrt(two) + .3 * Math.sqrt(three); if (v > top) { top = v; best = k; } }
+  if (!best) return { bpm: 0, sure: 0 }; const [a, b, c] = [power[best - 1], power[best], power[best + 1]], d = a - 2 * b + c, f = LOW + (best + (d ? .5 * (a - c) / d : 0)) * STEP, wide = Math.round(.14 / STEP); let own = 0;
+  for (const m of [1, 2, 3]) for (let k = Math.round((f * m - LOW) / STEP) - wide, e = k + 2 * wide; k <= e; k++) own += power[k] || 0;
+  return { bpm: f * 60, sure: Math.min(1, own / all) };
+}
+
+export function pulseReader() {
+  let rows = [], looks = [], next = 0, now = { finger: false, secs: 0, bpm: 0, sure: 0, done: false, wave: [] };
+  const again = finger => { rows = []; looks = []; next = 0; now = { finger, secs: 0, bpm: 0, sure: 0, done: false, wave: [] }; };
+  return {
+    add(r, g, b, t) {
+      if (now.done) return now; if (!isFinger(r, g, b)) { again(false); return now; }
+      const was = rows.at(-1); if (was && (t <= was[0])) return now; if (was && t - was[0] > 700) again(true);
+      if (was && Math.abs(r - was[1]) > Math.max(9, was[1] * .09)) again(true);   // the finger moved
+      rows.push([t, r, g]); while (t - rows[0][0] > (LONG + 1) * 1000) rows.shift();
+      now.finger = true; now.secs += rows.length > 1 ? (t - rows.at(-2)[0]) / 1000 : 0; if (t < next) return now; next = t + 500; if ((t - rows[0][0]) / 1000 < 2) return now;
+      /* red is often as bright as it gets under the flash, and then green shows the beat better */
+      const [x, y] = [1, 2].map(c => even(rows.map(q => [q[0], -Math.log(q[c] + 1)]))), a = beatOf(x), z = beatOf(y), [use, wave] = a.sure >= z.sure ? [a, x] : [z, y];
+      now.wave = [...wave.slice(-RATE * 4)].map(v => Math.max(-1, Math.min(1, v / 2.4))); if (now.secs < LEAST) return now;
+      looks.push(use.sure > .5 ? use.bpm : 0); if (looks.length > 12) looks.shift(); const good = looks.slice(-7).filter(Boolean);
+      if (good.length < 4) { now.bpm = 0; now.sure = use.sure; return now; } const mid = median(good), close = good.filter(v => Math.abs(v - mid) < Math.max(3, mid * .04)).length;
+      now.sure = use.sure; now.bpm = close >= 4 ? Math.round(mid) : 0; now.done = now.secs >= NEED && close >= 6; return now;
+    }, again: () => again(false), get now() { return now; }
+  };
+}
