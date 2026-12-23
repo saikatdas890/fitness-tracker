@@ -99,6 +99,13 @@ test('the drawing of a route is small and keeps its shape', () => {
   const w = walkOf({ dist: 5000, v: 2.9, seed: 5, path: 'winding' }), line = run(w).end(end(w)).run.line, xy = line.split(/[ M]+/).map(Number); assert.ok(line.length < 400); assert.ok(xy.every(x => x >= 0 && x <= 100)); assert.match(line, /^[\d M]+$/);
   assert.equal(sketch([]), ''); assert.deepEqual(thin([[0, 0], [1, .01], [2, 0], [2, 2]], .1), [[0, 0], [2, 0], [2, 2]]);
 });
+test('a walk with many stops can still be drawn, however many there are', () => {
+  for (const n of [31, 60, 150]) {
+    const w = walkOf({ path: 'winding', dist: n * 60 + 90, v: 1.5, seed: 4, stops: Array.from({ length: n }, (_, i) => [60 * (i + 1), 40]) }), e = run(w, { type: 'walk' }), lines = e.points().filter(p => p[7]).length, line = e.end(end(w)).run.line;
+    assert.ok(lines > 30, `${lines} lines`); assert.ok(line.split(/[ M]+/).length / 2 <= 60); assert.ok(line.split(/[ M]+/).length / 2 > 8, `${n} stops: ${line}`);
+  }
+  const far = Array.from({ length: 200 }, (_, i) => [i, 12 + i % 7 * .01, 77 + i % 11 * .01, 0, i, 0, 0, 1, i]); assert.ok(sketch(far).split(/[ M]+/).length / 2 <= 60, 'also when each point is a line of its own');
+});
 
 test('a file from a watch keeps the distance the watch measured', () => {
   const rows = Array.from({ length: 900 }, (_, i) => ({ t: 1.7e12 + i * 1000, lat: 12.9 + i * 2.5e-5, lng: 77.7, m: i * 3, hr: 150, alt: 900 })), { run: r } = replay(rows, { type: 'run', kg: 70 }); near(r.m, 2697, 12); assert.equal(r.hr, 150);

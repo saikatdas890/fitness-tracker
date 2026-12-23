@@ -13,6 +13,7 @@
 
 /* ---------- on the ground ---------- */
 const R = 6371008.8, rad = x => x * Math.PI / 180;
+export const onEarth = (lat, lng) => Math.abs(lat) <= 90 && Math.abs(lng) <= 180;   // also false for what isn't a number
 /* metres between two positions. Exact enough up to a few km, which is all that is ever asked */
 export function apart(a, b) { const x = rad(b.lng - a.lng) * Math.cos(rad((a.lat + b.lat) / 2)), y = rad(b.lat - a.lat); return Math.hypot(x, y) * R; }
 
@@ -208,21 +209,23 @@ export function fastest(rows, lengths = EFFORTS.map(e => e[0])) {
   }
   return out;
 }
-/* The route as a drawing: up to 60 corners in a box of 100 by 100, north up, "x y x y ..." with M where a new line begins */
+/* The route as a drawing: up to 60 corners in a box of 100 by 100, north up, "x y x y ..." with M where a new line begins.
+   A walk with many stops is made of as many lines. Those that all but touch are joined, more of them each time round, or it could never get down to 60 */
+const joined = (p, e) => p.map((q, i) => i && q[2] && Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) < e ? [q[0], q[1], 0] : q);
 export function sketch(pts, most = 60) {
-  pts = pts.filter(p => p[1]); if (pts.length < 2) return ''; const k = Math.cos(rad(pts[0][1])), xy = pts.map(p => [p[2] * k, -p[1], p[7]]);
+  pts = pts.filter(p => p[1] && onEarth(p[1], p[2])); if (pts.length < 2) return ''; const k = Math.cos(rad(pts[0][1])), xy = pts.map(p => [p[2] * k, -p[1], p[7]]);
   let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; for (const p of xy) for (const i of [0, 1]) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
   const size = Math.max(hi[0] - lo[0], hi[1] - lo[1]); if (size * 111000 < 25) return '';   // nowhere to speak of
-  const at = p => [(p[0] - (lo[0] + hi[0]) / 2) / size * 100 + 50, (p[1] - (lo[1] + hi[1]) / 2) / size * 100 + 50]; let tight = .6, out;
-  do { out = thin(xy.map(p => [...at(p), p[2]]), tight); tight *= 1.5; } while (out.length > most);
+  const at = p => [(p[0] - (lo[0] + hi[0]) / 2) / size * 100 + 50, (p[1] - (lo[1] + hi[1]) / 2) / size * 100 + 50], all = xy.map(p => [...at(p), p[2]]); let tight = .6, out;
+  for (let round = 0; round < 16; round++) { out = thin(joined(all, tight * 3), tight); if (out.length <= most) break; tight *= 1.5; }
   return out.map((p, i) => (p[2] && i ? 'M' : '') + Math.round(p[0]) + ' ' + Math.round(p[1])).join(' ');
 }
-/* leaves out points that lie within e of the line without them (Ramer, Douglas and Peucker) */
+/* leaves out points that lie within e of the line without them (Ramer, Douglas and Peucker). It stops refining after a while: a route made up to be awkward could keep it busy for minutes */
 export function thin(p, e) {
-  const keep = new Uint8Array(p.length), todo = []; let from = 0; keep[0] = keep[p.length - 1] = 1;
+  const keep = new Uint8Array(p.length), todo = []; let from = 0, left = 3e7; keep[0] = keep[p.length - 1] = 1;
   for (let i = 1; i <= p.length; i++) if (i === p.length || p[i][2]) { if (i - 1 > from) todo.push([from, i - 1]); keep[from] = keep[i - 1] = 1; from = i; }
-  while (todo.length) {
-    const [a, b] = todo.pop(), [ax, ay] = p[a], dx = p[b][0] - ax, dy = p[b][1] - ay, l = Math.hypot(dx, dy); let far = 0, at = 0;
+  while (todo.length && left > 0) {
+    const [a, b] = todo.pop(), [ax, ay] = p[a], dx = p[b][0] - ax, dy = p[b][1] - ay, l = Math.hypot(dx, dy); let far = 0, at = 0; left -= b - a;
     for (let i = a + 1; i < b; i++) { const d = l ? Math.abs(dy * (p[i][0] - ax) - dx * (p[i][1] - ay)) / l : Math.hypot(p[i][0] - ax, p[i][1] - ay); if (d > far) { far = d; at = i; } }
     if (far > e) { keep[at] = 1; todo.push([a, at], [at, b]); }
   }
