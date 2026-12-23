@@ -52,7 +52,7 @@ While it records, keep it on screen. It stops the screen from turning off by its
 - **Where the position is weak**, distance comes from your steps, and the position takes over again when it is good. The step counter was checked with recordings from the phones of real people: it found 99% of the steps of 24 people who walked and jogged with an iPhone in the pocket, and none while they sat or stood. How long a step is differs from person to person, so at first the distance can be off by 10% or more. After a few hundred metres outdoors the app knows your own steps, and uses that.
 - **Indoors** uses steps only. In the iPhone app the numbers wait while the phone is locked, and catch up when you open it.
 - **Calories** follow the ACSM equations for walking and running, corrected for slopes, and leave out what your body burns at rest.
-- **Heart rate from the camera** looks for the beat in the colour of a fingertip. It shows a number only when several looks agree. In 105 readings from recordings of 13 people who wore a chest strap, half were within 1.5 beats a minute of it, and nine out of ten within 4. It is an estimate for your own interest, not a medical reading.
+- **Heart rate from the camera** looks for the beat in the colour of a fingertip. It shows a number only when several looks agree. In 105 readings from recordings of 13 people who wore a chest strap, taken before it was as strict as it is now, half were within 1.5 beats a minute of it, and nine out of ten within 4. It is an estimate for your own interest, not a medical reading.
 - **Zones** use a highest heart rate of 208 minus 0.7 times your age, unless you set your own.
 
 ## Where your data is kept

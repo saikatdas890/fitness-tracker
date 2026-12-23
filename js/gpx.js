@@ -4,7 +4,7 @@ import { xml } from './trust.js';
 
 const num = x => { const n = parseFloat(x); return Number.isFinite(n) ? n : undefined; };
 /* What is too much for a run or a walk: bytes, also once unpacked, points, which are more than two days at one a second, and activities in one file.
-   ALL: points and other records in a whole file. An honest one is too big before it has that many */
+   ALL: points and other records in a whole file, which is eleven days at one a second */
 export const BIG = 6e7; const POINTS = 2e5, MANY = 500, ALL = 1e6, large = () => new Error('This file is too large to be a run or a walk.'), damaged = () => new Error('This file is damaged, so it can’t be read.');
 /* A file can say anything. Values that can't be true count as missing */
 const within = (x, lo, hi) => x >= lo && x <= hi ? x : undefined;
