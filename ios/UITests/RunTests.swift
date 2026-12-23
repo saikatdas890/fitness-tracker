@@ -27,7 +27,7 @@ final class RunTests: XCTestCase {
     private func start() { tap("Start"); if !page.buttons["Pause"].waitForExistence(timeout: 15) { shot("Start did nothing"); note("Start did nothing", words()); allow(); if page.buttons["Start"].exists { tap("Start") } } }
     /* the simulator takes minutes to paint a map, so only the last test asks for one */
     private static let noMap = "HTMLCanvasElement.prototype.getContext = (get => function (kind, ...more) { return kind.startsWith('webgl') ? null : get.call(this, kind, ...more); })(HTMLCanvasElement.prototype.getContext);"
-    private func open(_ more: [String] = ["-reset"], script: String = RunTests.noMap) { app.launchArguments = more; app.launchEnvironment["SCRIPT"] = script; app.launch(); if more.contains("-reset"), page.buttons["Continue"].waitForExistence(timeout: 30) { sleep(1); shot("01 welcome"); tap("Continue"); tap("Skip for now"); sleep(1) } }
+    private func open(_ more: [String] = ["-reset"], script: String = RunTests.noMap) { app.launchArguments = more; app.launchEnvironment["SCRIPT"] = script; app.launch(); if more.contains("-reset"), page.buttons["Continue"].waitForExistence(timeout: 30) { sleep(1); shot("01 welcome"); tap("Continue"); if !page.buttons["Skip for now"].waitForExistence(timeout: 10), page.buttons["Continue"].exists { shot("Continue did nothing"); tap("Continue") }; tap("Skip for now"); sleep(1) } }
 
     func test1Run() {
         open(); shot("02 today"); tap("Activity"); sleep(1); shot("03 activity")
