@@ -31,9 +31,9 @@ enum Store {
             return item
         }
     }
-    /// Only names that put() makes: an empty one, or "..", would delete the folder with every recording in it
+    /// Only a name that put() has given: an empty one would mean the whole folder
     static func taken(_ name: String) {
-        guard name.range(of: "^[0-9]+-[0-9]{4}\\.json$", options: .regularExpression) != nil else { return }
+        guard name.range(of: #"^\d+-\d{4}\.json$"#, options: .regularExpression) != nil else { return }
         try? FileManager.default.removeItem(at: waiting.appendingPathComponent(name))
     }
 
@@ -42,7 +42,7 @@ enum Store {
     private static let current = own.appendingPathComponent("current.jsonl")
     private static var writer: FileHandle?
     static func add(_ event: [Any]) {
-        guard JSONSerialization.isValidJSONObject(event), var line = try? JSONSerialization.data(withJSONObject: event) else { return }   // a number that is none would end the app here
+        guard JSONSerialization.isValidJSONObject(event), var line = try? JSONSerialization.data(withJSONObject: event) else { return }
         line.append(10)
         if writer == nil {
             if !FileManager.default.fileExists(atPath: current.path) { FileManager.default.createFile(atPath: current.path, contents: nil, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication]) }
@@ -59,12 +59,12 @@ enum Store {
 
     // MARK: a backup that also shows in the Files app
 
-    static func backUp(_ text: String) {
+    /// It holds everything, also where someone runs, so nobody can read it while the phone is locked
+    static func backUp(_ text: String) throws {
         let folder = documents.appendingPathComponent("Backups", isDirectory: true), day = DateFormatter()
         day.dateFormat = "yyyy-MM-dd"; day.locale = Locale(identifier: "en_US_POSIX")
-        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        /* it holds everything, so it can only be read while the phone is unlocked */
-        do { try Data(text.utf8).write(to: folder.appendingPathComponent("fitness-tracker-backup-\(day.string(from: Date())).json"), options: [.atomic, .completeFileProtection]) } catch { return note("backup: \(error)") }
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: folder.appendingPathComponent("fitness-tracker-backup-\(day.string(from: Date())).json"), options: [.atomic, .completeFileProtection])
         for old in backups().dropFirst(5) { try? FileManager.default.removeItem(at: old) }
     }
     /// newest first
@@ -73,16 +73,17 @@ enum Store {
         return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
     }
 
-    /// files on their way to another app, for as long as the share sheet is open
+    // MARK: files on their way to another app
+
     static let sharing = FileManager.default.temporaryDirectory.appendingPathComponent("Sharing", isDirectory: true)
 
-    // MARK: delete everything
+    // MARK: everything
 
-    /// Recordings that nobody has taken yet, the one in progress, the backups, shared files and the settings. The screens delete their own records
-    static func forget() throws {
+    /// Everything of the person's that is kept outside the web view
+    static func wipe() throws {
         clearEvents()
-        for folder in [waiting, documents.appendingPathComponent("Backups", isDirectory: true), sharing] where FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
-        for key in ["kg", "unit", "auto", "least", "looked", "rest", "health", "seen", "synced", "strap", "strapName"] { UserDefaults.standard.removeObject(forKey: key) }
+        for folder in [own, documents.appendingPathComponent("Backups", isDirectory: true), sharing] where FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+        try FileManager.default.createDirectory(at: own, withIntermediateDirectories: true, attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
     }
 }
 

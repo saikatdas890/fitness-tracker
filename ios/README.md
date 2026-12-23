@@ -3,6 +3,7 @@
 The same screens as the web app, inside an app that can do what a browser can't:
 
 - **Records with the phone locked**, in a pocket or an armband, and speaks your time and pace over your music
+- **Goes on in buildings and tunnels**, where the phone's step counter gives the distance
 - **Records by itself**, if you turn it on: walks and runs from 10 minutes, even when you forget to start them
 - **Shows the run on the lock screen** and in the Dynamic Island
 - **Heart rate** from any Bluetooth strap or band, or from a fingertip on the camera
@@ -44,7 +45,8 @@ The app has no screens of its own. `Store.web` is a copy of the web app, made by
 | `App/WebScreen.swift` | The web view, and serving the web app's files to it |
 | `App/Bridge.swift` | What the screens ask for, and what they are told. The other side is `js/phone.js` |
 | `App/Recorder.swift` | Position, steps, height, pauses, and going on after the app was closed |
-| `App/StepCounter.swift` | The phone's step counter, for indoor runs and the cadence |
+| `App/StepCounter.swift` | The phone's step counter, for indoor runs, for places without a good position and for the cadence |
+| `App/Vault.swift` | Keys for Gemini or Claude, in the Keychain of this iPhone |
 | `App/AutoRecorder.swift` | Recording by itself, and looking back at the step counter |
 | `App/Engine.swift` | Runs `js/track.js` |
 | `App/Health.swift`, `App/Strap.swift`, `App/Voice.swift` | Apple Health, Bluetooth heart rate, speaking |

@@ -8,7 +8,8 @@ import { byCode, myFoods } from '../foods.js';
 import { K, MIC, NAME, UNIT, at } from '../nutrition.js';
 import { cx, fmt, touched } from '../util.js';
 import { LABEL, barTrouble, doubt, fromFacts, readBar } from '../pack.js';
-import { barcodeReader, hasTorch, openCamera, readPhoto, setUp, watch } from '../barcode.js';
+import { barcodeReader, hasTorch, readPhoto, setUp, watch } from '../barcode.js';
+import { openCamera } from '../lens.js';
 import { openMyFood } from './index.js';
 
 /* ---------- looking a number up ---------- */
@@ -26,8 +27,9 @@ async function lookUp(bar) {
 
 /* ---------- the camera ---------- */
 const SAY = { start: 'Starting the camera', ask: 'Allow the camera when the browser asks.', aim: 'Point at the barcode', near: 'Move closer until the bars are sharp, or type the number.' };
-function Camera({ onBar, onTrouble, onType }) {
-  const view = useRef(), stream = useRef(null), [hint, setHint] = useState('start'), [torch, setTorch] = useState(null), live = hint === 'aim' || hint === 'near';   // torch: null when there is none
+/* camera: on its way since the tap. When the app was out of sight it is opened again here, which needs no tap once it was allowed */
+function Camera({ camera, onBar, onTrouble, onType }) {
+  const view = useRef(), stream = useRef(null), first = useRef(camera), [hint, setHint] = useState('start'), [torch, setTorch] = useState(null), live = hint === 'aim' || hint === 'near';   // torch: null when there is none
   useEffect(() => {
     const reader = barcodeReader(); let turn = 0, timers = [];
     const stop = () => { turn++; timers.forEach(clearTimeout); timers = []; stream.current?.getTracks().forEach(t => t.stop()); stream.current = null; setHint('start'); setTorch(null); };
@@ -35,7 +37,7 @@ function Camera({ onBar, onTrouble, onType }) {
     async function start() {
       stop(); const mine = turn, on = () => turn === mine; later(1500, () => setHint(h => h === 'start' ? 'ask' : h));
       try {
-        const s = await openCamera(); if (!on()) return s.getTracks().forEach(t => t.stop());   // closed while the browser was asking
+        const now = first.current || openCamera(); first.current = null; const c = await now, s = c.stream; if (!on()) return c.stop();   // closed while the browser was asking
         stream.current = s; s.getVideoTracks()[0].onended = () => { if (on()) { stop(); onTrouble('busy'); } };
         view.current.srcObject = s; await view.current.play().catch(() => {}); if (!on()) return;
         const light = () => { if (hasTorch(s)) setTorch(t => t ?? false); };
@@ -87,8 +89,8 @@ function Found({ food, drink, onAgain }) {
 const TITLE = { type: 'Type the number', found: 'Compare with the pack' };
 const touch = () => matchMedia('(pointer: coarse)').matches;
 
-export function ScanSheet({ close }) {
-  const [now, set] = useState({ at: touched() ? 'camera' : 'tap', bar: '' }), file = useRef(), alive = useRef(true), busy = useRef(false), { at: step, bar, got } = now;
+export function ScanSheet({ close, camera: first }) {
+  const [now, set] = useState({ at: touched() ? 'camera' : 'tap', bar: '' }), file = useRef(), alive = useRef(true), busy = useRef(false), cam = useRef(first), { at: step, bar, got } = now;
   useEffect(() => () => { alive.current = false; }, []);
   const go = (at, more) => { if (alive.current) set(s => ({ ...s, ...more, at })); };
 
@@ -105,10 +107,11 @@ export function ScanSheet({ close }) {
   const once = job => async () => { if (busy.current) return; busy.current = true; const food = await job(); busy.current = false; if (food) close(byCode.get(food.code) || food); };
   const use = once(() => saveFood(got.food)), edit = once(() => openMyFood({ food: got.food })), write = once(() => openMyFood({ bar }));
 
-  const camera = ['Try the camera again', () => go('camera')], type = ['Type the number', () => go('type', { bar: '' })], add = ['Add from the pack', write], retry = ['Try again', () => find(bar)], scan = ['Scan again', () => go('camera')];
+  const look = () => { cam.current = openCamera(); cam.current.catch(() => {}); go('camera'); };   // in the tap, see lens.js
+  const camera = ['Try the camera again', look], type = ['Type the number', () => go('type', { bar: '' })], add = ['Add from the pack', write], retry = ['Try again', () => find(bar)], scan = ['Scan again', look];
   const pick = [touch() ? 'Take a photo of the barcode' : 'Choose a photo of the barcode', () => file.current.click()];
   const STUCK = {
-    tap: ['Ready to scan', 'The camera starts when you tap, so no website can switch it on.', [['Start the camera', () => go('camera')], type]],
+    tap: ['Ready to scan', 'The camera starts when you tap, so that no website can switch it on.', [['Start the camera', look], type]],
     refused: ['The camera is off', 'Allow it for this site in the browser’s settings, or go on without it.', [type, pick, camera]],
     missing: ['No camera found', 'Type the number under the bars, or use a photo of them.', [type, pick]],
     busy: ['The camera is not available', 'Another app may be using it. Close that app and try again, or go on without it.', [camera, type, pick]],
@@ -121,13 +124,13 @@ export function ScanSheet({ close }) {
     here: ['Scanning works on the website', 'Packs are looked up on the internet, which can’t be reached from here.', [add]]
   }[step];
 
-  return html`<${Sheet} auto title=${TITLE[step] || 'Scan a barcode'} left=${step === 'type' ? html`<button type="button" class="text-btn" onClick=${() => go('camera')}>Back</button>` : undefined} right=${step === 'found' && html`<button type="button" class="text-btn" onClick=${edit}>Edit</button>`}
+  return html`<${Sheet} auto title=${TITLE[step] || 'Scan a barcode'} left=${step === 'type' ? html`<button type="button" class="text-btn" onClick=${look}>Back</button>` : undefined} right=${step === 'found' && html`<button type="button" class="text-btn" onClick=${edit}>Edit</button>`}
       foot=${step === 'found' ? html`<button type="button" class="btn go wide" onClick=${use}>Use this food</button>` : step === 'type' && html`<button type="submit" form="bar" class="btn go wide">Look it up</button>`}>
     <input ref=${file} type="file" accept="image/*" capture="environment" hidden onChange=${photo} />
-    ${step === 'camera' && html`<${Camera} onBar=${find} onTrouble=${why => go(why)} onType=${() => go('type', { bar: '' })} />`}
+    ${step === 'camera' && html`<${Camera} camera=${cam.current} onBar=${find} onTrouble=${why => go(why)} onType=${() => go('type', { bar: '' })} />`}
     ${step === 'type' && html`<${Type} first=${bar} onBar=${find} />`}
     ${['look', 'photo'].includes(step) && html`<div class="state"><span class="spin" aria-hidden="true"></span><p class="t-head" role="status">${step === 'look' ? 'Looking it up' : 'Reading the photo'}</p>${step === 'look' && html`<p class="dim num">${bar}</p>`}</div>`}
-    ${step === 'found' && html`<${Found} ...${got} onAgain=${() => go('camera')} />`}
+    ${step === 'found' && html`<${Found} ...${got} onAgain=${look} />`}
     ${STUCK && html`<${Stuck} key=${step} title=${STUCK[0]} body=${STUCK[1]} acts=${STUCK[2]} />`}
   </${Sheet}>`;
 }

@@ -2,9 +2,11 @@
      const map = await drawMap(box, { rows, dark, still });     rows: from unpack() in track.js; still: a picture that opens on a tap, not something to push around
      map.remove()
    It resolves once the map has been painted with everything on it, so whatever stands in for it can stay until then. */
+import { mapRules } from './trust.js';
+
 const STYLE = 'https://tiles.openfreemap.org/styles/positron', INK = { route: ['#19873c', '#30d158'], edge: ['#fff', '#000'] };
 let lib = null;
-const load = () => lib ||= import('../vendor/maplibre/maplibre-gl.mjs').then(m => { m.setWorkerUrl(new URL('../vendor/maplibre/maplibre-gl-worker.mjs', import.meta.url).href); return m; }).catch(e => { lib = null; throw e; });
+const load = () => lib ||= import('../vendor/maplibre/maplibre-gl.mjs').then(m => { m.setTrustedTypesPolicy(mapRules); m.setWorkerUrl(new URL('../vendor/maplibre/maplibre-gl-worker.mjs', import.meta.url).href); return m; }).catch(e => { lib = null; throw e; });
 
 /* the points as lines, a new one wherever the recording was interrupted */
 export const linesOf = rows => { const out = []; for (const r of rows) { if (!r[1] && !r[2]) continue; if (r[7] || !out.length) out.push([]); out.at(-1).push([r[2], r[1]]); } return out.filter(l => l.length > 1); };

@@ -76,11 +76,9 @@ function wholePack(quantity) {
 }
 
 /* ---------- Open Food Facts ---------- */
-/* Anyone can write anything there. A quantity of a hundred thousand digits kept the patterns here busy for a minute, with the app frozen */
-const words = x => typeof x === 'string' || typeof x === 'number' ? String(x).slice(0, 200) : '';
 /* a number typed by a stranger, or null when it is missing or can't be true */
 function sane(x, max) {
-  if (typeof x === 'string') x = /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(x.trim()) ? x.replace(/,/g, '') : x.trim().replace(',', '.');
+  if (typeof x === 'string') x = x.length > 40 ? '' : /^[1-9]\d{0,2}(,\d{3})+(\.\d+)?$/.test(x.trim()) ? x.replace(/,/g, '') : x.trim().replace(',', '.');
   if (x === '' || !['number', 'string'].includes(typeof x)) return null;
   x = Number(x); return Number.isFinite(x) && x >= 0 && x <= max ? x : null;
 }
@@ -103,6 +101,8 @@ function energy(get) {
 }
 
 const ENTITY = { __proto__: null, amp: '&', quot: '"', apos: '’', lt: '<', gt: '>', nbsp: ' ' };
+/* anyone can write anything there, and a very long "text" would keep the patterns here busy for minutes */
+const words = (x, n = 200) => typeof x === 'string' || typeof x === 'number' ? String(x).slice(0, n) : '';
 /* product names arrive with HTML entities, stray spaces and capital letters */
 function tidy(s) {
   s = words(s).replace(/&(#39|#x27);/gi, '’').replace(/&([a-z]+);/gi, (m, e) => ENTITY[e.toLowerCase()] ?? m).replace(/\s+/g, ' ').trim();

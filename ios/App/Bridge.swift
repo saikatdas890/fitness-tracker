@@ -26,8 +26,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     // MARK: from the page
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
-        let from = message.frameInfo   // only this app's own page gets an answer
-        guard from.isMainFrame, from.securityOrigin.protocol == Files.scheme, let body = message.body as? [String: Any], let what = body["k"] as? String else { return (nil, "unknown") }
+        let from = message.frameInfo.securityOrigin
+        guard message.frameInfo.isMainFrame, from.protocol == Files.scheme, from.host == Files.host, let body = message.body as? [String: Any], let what = body["k"] as? String else { return (nil, "unknown") }
         do { return (try await answer(what, body["data"] as? [String: Any] ?? [:]), nil) } catch { return (nil, error.localizedDescription) }
     }
 
@@ -48,7 +48,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "taken": Store.taken(data["file"] as? String ?? ""); return true
 
         case "keep":   // what recordings that start by themselves need to know
-            if let kg = data["kg"] as? Double, kg >= 20, kg <= 400 { UserDefaults.standard.set(kg, forKey: "kg") }
+            if let kg = data["kg"] as? Double, (20...400).contains(kg) { UserDefaults.standard.set(kg, forKey: "kg") }
             if let unit = data["unit"] as? String, ["km", "mi"].contains(unit) { UserDefaults.standard.set(unit, forKey: "unit") }
             return true
         case "can": return can
@@ -62,15 +62,27 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             let theme = data["theme"] as? String
             page?.window?.overrideUserInterfaceStyle = theme == "dark" ? .dark : theme == "light" ? .light : .unspecified; return true
         case "share": return try await share(data)
-        case "backup": if let text = data["text"] as? String { Store.backUp(text) }; return true
+        case "backup": if let text = data["text"] as? String { try Store.backUp(text) }; return true
         case "backups":
             guard let file = Store.backups().first, let text = try? String(contentsOf: file, encoding: .utf8) else { return NSNull() }
             return text
-        case "forget":   // the person deletes everything, so nothing may go on by itself either
-            recorder.drop(); AutoRecorder.shared.turn(false, least: nil); try await Health.shared.turn(false); Strap.shared.use(nil, name: nil); try Store.forget(); return can
+        case "key":   // a key for Gemini or Claude, see standalone.js
+            if UIApplication.shared.isProtectedDataAvailable { Vault.forgetEarlierOwner() }
+            return Vault.read(data["name"] as? String ?? "") ?? NSNull()
+        case "lockKey": try Vault.keep(data["name"] as? String ?? "", data["key"] as? String); return true
+        case "wipe": try wipe(); return true
+
         case "note": note("page: \(data["text"] as? String ?? "")"); return true
         default: throw Trouble("This version of the app can’t do that.")
         }
+    }
+
+    /// “Delete everything”, for what the page can't reach
+    private func wipe() throws {
+        Recorder.shared.drop(); AutoRecorder.shared.turn(false, least: nil); Strap.shared.use(nil, name: nil); Vault.clear()
+        if let id = Bundle.main.bundleIdentifier { UserDefaults.standard.removePersistentDomain(forName: id) }
+        UserDefaults.standard.set(true, forKey: "opened")
+        try Store.wipe()
     }
 
     var can: [String: Any] {

@@ -26,11 +26,11 @@ export const ready = (way = current()) => way === 'device' || hasKey(way);
 /* takes effect only once it can be used */
 export const choose = way => { if (!ready(way)) return false; own()?.set(way); return true; };
 export const dropKey = way => own().keys[way].clear();
-/* '' when the key was stored, otherwise what is wrong with it */
-export function saveKey(way, key, remember) {
+/* resolves to '' when the key was stored, otherwise to what is wrong with it */
+export async function saveKey(way, key, remember) {
   const box = own().keys[way];
   if (!box.looksRight(key)) return way === 'claude' ? 'That doesn’t look like an Anthropic key. It should start with sk-ant-.' : 'That doesn’t look like a Gemini key. Copy the whole key from Google AI Studio.';
-  return box.set(key, remember) ? '' : 'This browser would not keep the key. Try a normal window.';
+  return await box.set(key, remember) ? '' : 'This browser can’t remember the key. Turn off “Remember on this device” to use it until you close the app.';
 }
 /* the device reader is about 25 MB, fetched with the first photo */
 const EYE = 'ft-eye';
@@ -94,6 +94,7 @@ Reply with only this JSON:
 FOOD LIST (id|name)
 ${F.map((f, i) => served(f) && i + '|' + f.n).filter(Boolean).join('\n')}`;
 
+const words = (x, n) => typeof x === 'string' || typeof x === 'number' ? String(x).slice(0, n) : '';   // an answer can hold anything
 /* the reader's own per-100 g numbers, or null when they can't be real */
 export function estimate(a) {
   if (!Array.isArray(a) || a.length !== K.length) return null;
@@ -103,14 +104,14 @@ export function estimate(a) {
 /* the answer as meal items. A dish that is on the food list takes the list's values, unless the two are too far apart to be the same dish */
 export function mealOf(r) {
   const lost = [], items = (Array.isArray(r?.items) ? r.items : []).slice(0, 25).map(x => {
-    const id = x?.id == null || x.id === '' ? NaN : Number(x.id), f = Number.isInteger(id) ? F[id] : null, seen = String(x?.name || '').slice(0, 60), e = estimate(x?.per100);
+    const id = words(x?.id, 9) === '' ? NaN : Number(x.id), f = Number.isInteger(id) ? F[id] : null, seen = words(x?.name, 60), e = estimate(x?.per100);
     if (!f && !e) { if (seen) lost.push(seen); return null; }
     const off = f && e && Math.abs(f.v[0] - e[0]) / Math.max(e[0], 30) > .6;
     return { n: f ? f.n : seen || 'Food', seen, code: f?.code || '', g: num(x.grams, 1, 3000), u: f?.u || '', ug: f?.ug || 100, src: f && !off ? 'db' : 'ai', v: f && !off ? f.v : e, db: f?.v, e: e || undefined, sure: ['high', 'medium', 'low'].includes(x.sure) ? x.sure : 'medium' };
   }).filter(Boolean);
-  const note = String(r?.note || '').slice(0, 200);
+  const note = words(r?.note, 200);
   if (!items.length) throw { code: 'no_food', message: note };
-  return { items, name: String(r.meal || items.map(i => short(i.n)).join(', ')).slice(0, 80), note: [note, lost.length && `Not estimated, so add from the food list: ${lost.join(', ')}.`].filter(Boolean).join(' ') };
+  return { items, name: words(r.meal, 80) || items.map(i => short(i.n)).join(', ').slice(0, 80), note: [note, lost.length && `Not estimated, so add from the food list: ${lost.join(', ')}.`].filter(Boolean).join(' ') };
 }
 async function ask(photos, text, signal, onProgress) {
   onProgress({ step: 'ask', found: [] });

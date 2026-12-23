@@ -37,7 +37,8 @@ final class AutoRecorder: NSObject {
         if places.monitoredRegions.isEmpty { places.requestLocation() }
     }
     private func stop() {
-        places.stopMonitoringSignificantLocationChanges(); places.stopMonitoringVisits(); places.monitoredRegions.forEach { places.stopMonitoring(for: $0) }; motion.stopActivityUpdates(); watching = false; rest = nil   // it is most often someone's home
+        places.stopMonitoringSignificantLocationChanges(); places.stopMonitoringVisits(); places.monitoredRegions.forEach { places.stopMonitoring(for: $0) }; motion.stopActivityUpdates(); watching = false
+        rest = nil   // often someone's home
         if Recorder.shared.bySelf { Recorder.shared.drop() }
     }
 

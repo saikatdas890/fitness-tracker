@@ -68,7 +68,7 @@ export function RunSheet({ run: first, fresh, close }) {
   const share = async () => { try { await giveFile({ name: `${titleOf(run)}.png`.replace(/[^\p{L}\d ._-]+/gu, ''), data: await picture(run, rows || []), type: 'image/png' }, { share: true }); } catch { toast('The picture could not be shared.'); } };
   const gpx = async () => { const { toGpx } = await import('../gpx.js'); await giveFile({ name: `${run.d}-${titleOf(run).toLowerCase().replace(/[^\p{L}\d]+/gu, '-')}.gpx`, data: toGpx(run, titleOf(run), rows), type: 'application/gpx+xml' }); };
   const remove = async () => { if (await choose({ title: `Delete this ${KIND[run.type].one}?`, options: [{ label: 'Delete', value: 1, bad: true }] })) { close(); removeRun(run); } };
-  const alt = lines.alt?.map(p => p[1]) || [], hasMap = !!run.line, how = { gps: 'Outdoors', indoor: 'Indoors, from steps', auto: 'Recorded by itself', health: 'From Apple Health', file: 'From a file', typed: 'Added by hand' }[run.src];
+  const alt = lines.alt?.map(p => p[1]) || [], hasMap = !!run.line, how = { gps: 'Outdoors', indoor: 'Measured by your steps', auto: 'Recorded by itself', health: 'From Apple Health', file: 'From a file', typed: 'Added by hand' }[run.src];
   return html`<${Sheet} title=${KIND[run.type].Name} left=${html`<button type="button" class="text-btn" onClick=${() => openEditRun({ run })}>Edit</button>`} right=${html`<${Done} />`}>
     ${hasMap && html`<button type="button" class="map-card" aria-label="Open the map" disabled=${!rows?.length} onClick=${() => openMap({ run, rows })}><${MapBox} run=${run} rows=${rows} still /></button>`}
     <div class="run-head"><h3 class="t-1">${titleOf(run)}</h3><p class="t-sub dim">${shortDay(run.d)}, ${timeOf(run.t)}. ${how}</p></div>
@@ -77,6 +77,7 @@ export function RunSheet({ run: first, fresh, close }) {
     ${held.length > 0 && html`<p class="held"><${Icon} name="trophy" w="fill" size=${18} /><span>${held.map((n, i) => i ? n.replace(/^[A-Z]/, c => c.toLowerCase()) : /^\d/.test(n) ? `Your fastest ${n}` : `Your ${n.toLowerCase()}`).join(', ')} so far</span></p>`}
     ${run.total > run.s + 60 && html`<p class="sec-f">${spell(run.total)} from start to finish, ${spell(run.total - run.s)} of it standing still.</p>`}
     ${run.lost > 30 && html`<p class="sec-f">There was no position for ${spell(run.lost)}. The straight line was counted there, so the real distance may be longer.</p>`}
+    ${run.foot > 50 && html`<p class="sec-f">About ${far(run.foot, u)} ${u} of it was measured by your steps, because the position was too weak there.</p>`}
     ${run.note && html`<${Section} title="Note"><p class="card pad note-text">${run.note}</p></${Section}>`}
     ${splits.length > 1 && html`<${Splits} list=${splits} u=${u} />`}
     <div class="stack charts">${lines.pace?.length > 4 && html`<${Along} name="Pace" points=${lines.pace} end=${end} u=${u} flip least=${60} mid=${paceOf(run)} big=${v => pace(v, u)} unitName=${`/${u}`} tick=${v => pace(v, u)} line=${{ big: pace(paceOf(run), u), unit: `/${u} on average` }} />`}

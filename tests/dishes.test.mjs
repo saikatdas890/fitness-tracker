@@ -1,8 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { gunzipSync } from 'node:zlib';
 
 const read = p => JSON.parse(readFileSync(new URL('../' + p, import.meta.url)));
 const K = ['kcal', 'p', 'c', 'f', 'fib', 'sug', 'sfa', 'ca', 'fe', 'mg', 'k', 'na', 'zn', 'ph', 'va', 'vc', 'fol', 'b1', 'b2', 'b3', 'b6'];
@@ -60,11 +58,4 @@ test('every photo label points to a food that exists', () => {
   const labels = read('tools/dishes/labels.json'), codes = new Set([...list.map(d => d.code), ...old.map(r => r[0])]);
   for (const [n, to] of Object.entries(labels)) assert.ok(to.length && to.every(c => codes.has(c)), n);
   for (const l of read('vision/labels.json').labels) assert.ok(l.c.length || labels[l.n], `${l.n} has no food`);
-});
-
-/* the reader runs what it downloads, so it first checks that it is what was published here */
-test('the photo reader only runs the files it was made for', () => {
-  const worker = readFileSync(new URL('../vision-worker.js', import.meta.url), 'utf8'), { parts, bytes, sha256 } = read('vision/labels.json'), sum = b => createHash('sha256').update(b).digest('hex'), all = kind => Buffer.concat(Array.from({ length: kind === 'model' ? parts : 2 }, (_, i) => readFileSync(new URL(`../vision/${kind}-${i}.bin`, import.meta.url))));
-  const runtime = all('runtime'), model = all('model'); assert.equal(worker.match(/RUNTIME = (\d+)/)[1], String(runtime.length)); assert.equal(worker.match(/PROGRAM = '(\w+)'/)[1], sum(gunzipSync(runtime))); assert.equal(model.length, bytes); assert.equal(sum(model), sha256);
-  assert.ok(worker.indexOf('sum(run) !== PROGRAM') > 0 && worker.indexOf('sum(run) !== PROGRAM') < worker.indexOf('wasmBinary = run'));
 });

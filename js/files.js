@@ -10,18 +10,15 @@ const APP = 'fitness-tracker', FORMAT = 3, OLDER = { 'calorie-tracker': 2 };   /
 /* ---------- backups ---------- */
 export const backupName = (d = today()) => `fitness-tracker-backup-${d}.json`;
 
-/* Each record passes the same checks as when it is saved. Rows without a proper id, or days without a date, are dropped. */
+/* Each record passes the same checks as when it is saved. Rows without a proper id, or days without a date, are dropped, and so is one that is too odd to be checked. */
+const tried = (job, otherwise) => { try { return job(); } catch { return otherwise; } };
 function tidy(kind, rows) {
-  const out = [];
-  for (const row of Array.isArray(rows) ? rows : []) {
-    const id = row && String(idOf[kind](row) ?? '');
-    if (row && goodId(kind, id)) out.push(CLEAN[kind](id, row));
-  }
-  return out;
+  const out = [], one = row => { const id = row && String(idOf[kind](row) ?? ''); if (row && goodId(kind, id)) out.push(CLEAN[kind](id, row)); };
+  for (const row of Array.isArray(rows) ? rows : []) tried(() => one(row)); return out;
 }
 const records = all => {
   const out = Object.fromEntries(KINDS.map(kind => [kind, tidy(kind, all[kind])])), known = new Set(out.runs.map(r => r.id));
-  out.tracks = (Array.isArray(all.tracks) ? all.tracks : []).filter(t => known.has(t?.id)).map(t => { const c = cleanTrack(t); return c && { id: t.id, ...c }; }).filter(Boolean); return out;
+  out.tracks = (Array.isArray(all.tracks) ? all.tracks : []).filter(t => known.has(t?.id)).map(t => tried(() => { const c = cleanTrack(t); return c && { id: t.id, ...c }; })).filter(Boolean); return out;
 };
 
 /* all: what everything() in store.js returns. Only known settings and records are written, so a Gemini or Claude key can't end up in the file. */
@@ -29,13 +26,13 @@ export const packBackup = all => JSON.stringify({ app: APP, version: FORMAT, sav
 
 /* Reads the text of a chosen file. Whatever is wrong with it is thrown as an Error whose message can be shown as it is. */
 export function readBackup(text) {
-  let all = null; try { all = JSON.parse(text, (k, v) => k === 'toString' || k === 'valueOf' ? undefined : v); } catch {}   // with one of its own, an object can't be read as text or a number, and one such record would keep all the others out
-  const newest = all?.app === APP ? FORMAT : OLDER[all?.app];
+  let all = null; try { all = JSON.parse(text); } catch {}
+  const newest = all?.app === APP ? FORMAT : typeof all?.app === 'string' && Object.hasOwn(OLDER, all.app) ? OLDER[all.app] : 0;
   if (!newest || !Array.isArray(all.meals)) throw new Error(/^\W*date,/.test(text)
     ? 'This is a spreadsheet file, which can’t be restored. Choose a backup, a file that ends in .json.'
     : `This isn’t a backup from this app, or part of it is missing. Backups have names like ${backupName()}.`);
-  if (all.version > newest) throw new Error('This backup is from a newer version of the app. Reload the app to update it, then try again.');
-  return { app: APP, version: FORMAT, saved: Number.isNaN(Date.parse(all.saved)) ? '' : all.saved, prof: cleanProf(all.prof), ...records(all) };
+  if (typeof all.version === 'number' && all.version > newest) throw new Error('This backup is from a newer version of the app. Reload the app to update it, then try again.');
+  return { app: APP, version: FORMAT, saved: typeof all.saved !== 'string' || Number.isNaN(Date.parse(all.saved)) ? '' : all.saved, prof: tried(() => cleanProf(all.prof), {}), ...records(all) };
 }
 
 /* "212 meals, 18 runs, 40 days of water, weight and pulse, 6 foods" */
@@ -54,10 +51,9 @@ const COLUMN = {
   kcal: 'energy_kcal', p: 'protein_g', c: 'carbs_g', f: 'fat_g', fib: 'fibre_g', sug: 'sugars_g', sfa: 'saturated_fat_g', ca: 'calcium_mg', fe: 'iron_mg', mg: 'magnesium_mg', k: 'potassium_mg',
   na: 'sodium_mg', zn: 'zinc_mg', ph: 'phosphorus_mg', va: 'vitamin_a_ug', vc: 'vitamin_c_mg', fol: 'folate_ug', b1: 'thiamine_mg', b2: 'riboflavin_mg', b3: 'niacin_mg', b6: 'vitamin_b6_mg'
 };
-/* Text in a cell. A leading ' stops a spreadsheet from running a name such as "=1+1" as a formula. Some skip blanks and unseen characters before the sign, take the wide signs of Asian keyboards too,
-   or split lists at semicolons, where a new cell can begin in the middle of a name. */
-const FORMULA = /(^|[;\t\r\n])(?=[\s\u200b-\u200f\u2060]*[=+\-@\uff1d\uff0b\uff0d\uff20])|^(?=[\t\r\n])/g;
-export const cell = s => `"${String(s ?? '').replace(FORMULA, "$1'").replace(/"/g, '""')}"`;
+/* Text in a cell. A ' in front stops a spreadsheet from running a name such as "=1+1" as a formula. Some programs skip spaces before it, some know the wide
+   forms of these signs, and where lists are split at semicolons a new cell can begin in the middle of a name. */
+export const cell = s => `"${String(s ?? '').replace(/[\0-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/(^|[;\t\r\n])(?=\s*[=+\-@＝＋－＠])/g, "$1'").replace(/"/g, '""')}"`;
 const lines = rows => rows.map(r => r.join(',')).join('\n');
 
 /* one line for each food in each meal, oldest first, with the nutrients in the amount that was eaten */

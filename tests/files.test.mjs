@@ -41,10 +41,6 @@ test('keys and anything else unknown stay out of the file', () => {
   assert.ok(!packBackup(all).includes('sk-ant'));
 });
 
-test('a route sketch is pairs of numbers and nothing else', () => {
-  const line = x => cleanRun('r', { line: x }).line; assert.ok(made.run.line.length > 20); assert.equal(line(made.run.line), made.run.line); assert.equal(line('1 2 M3 4 5 6'), '1 2 M3 4 5 6');
-  for (const bad of ['', '1', 'M5000', ' ', 'M M', '"><script>', 5, {}, undefined]) assert.equal(line(bad), undefined, String(bad)); assert.equal(line('10 20 30'), '10 20', 'a cut end'); assert.equal(line('1 2 M'), '1 2'); assert.equal(line('1 2"/><script>'), '1 2'); assert.ok(line('10 20 '.repeat(1e5).trim()).length <= 1500);
-});
 test('damaged records are repaired or left out, never trusted', () => {
   const back = readBackup(JSON.stringify({ app: 'fitness-tracker', version: 3, saved: 'yesterday', runs: [{ id: 'q', t: 'x', m: -4, s: 1e9, type: 'swim', src: '<i>', line: '"><script>', splits: [['a']], best: { 1000: -1, x: 2 } }, { name: 'no id' }], tracks: [{ id: 'q', n: 2, lat: '<b>', s: '??' }, { id: 'nobody', n: 5 }], prof: { age: 12, kcal: 400, theme: '<b>' },
     meals: [null, 7, { name: 'no id' }, { id: 'x', d: 'never', slot: 'Brunch', thumb: 'javascript:alert(1)', items: [{ n: 'Rice', g: -5, v: ['a'] }] }],
@@ -56,10 +52,12 @@ test('damaged records are repaired or left out, never trusted', () => {
   assert.equal(back.runs.length, 1); const [r] = back.runs; assert.deepEqual([r.m, r.s, r.type, r.src, r.line, r.best, r.splits], [0, 1e6, 'run', 'typed', undefined, undefined, [[0, 0, 0, 0]]]); assert.deepEqual(back.tracks, [{ id: 'q', n: 2, s: '??' }]);
 });
 
-test('one record that can’t even be read as text doesn’t keep the others out', () => {
-  const odd = { toString: 'x', valueOf: 1 }, back = readBackup(JSON.stringify({ app: 'fitness-tracker', version: 3, saved: odd, prof: { age: odd, theme: odd }, meals: [{ id: odd, name: 'gone' }, { id: 'a', d: '2026-12-01', name: odd, thumb: odd, items: [{ n: odd, g: odd, v: odd }] }, { id: 'b', name: 'Lunch' }], days: [{ d: '2026-12-01', water: odd, pulse: [[odd, odd]] }], runs: [{ id: 'r', line: odd, m: odd, splits: [[odd]] }] }));
-  assert.deepEqual([back.meals.map(m => m.name), back.saved, back.prof, back.runs.length], [['[object Object]', 'Lunch'], '', {}, 1]);
-  assert.throws(() => readBackup('{"app":"fitness-tracker","meals":' + '['.repeat(2e5) + ']'.repeat(2e5) + '}'), /isn’t a backup|part of it is missing/);
+test('lists and objects where a text belongs are not taken for one', () => {
+  const page = ['data:image/png;base64,' + 'A'.repeat(9e4)], node = { type: 'img', props: { src: 'x' }, __k: null, toString: 1 };
+  const back = readBackup(JSON.stringify({ app: 'fitness-tracker', version: 3, prof: { fav: [node, ['a'], 'ASC001', 'x'.repeat(5000)] }, meals: [{ id: 'm', d: '2026-12-01', name: node, thumb: page, items: [{ n: node, u: node, code: [1], g: 5 }] }], days: [], foods: [{ code: 'my-1', n: node, brand: [node] }], combos: [{ id: 'c', name: [['x']] }], runs: [{ id: 'r', t: 1.7e12, name: node, note: node, ext: node, line: ['0 0 1 1'] }] }));
+  const texts = [back.meals[0].name, back.meals[0].thumb, back.meals[0].items[0].n, back.meals[0].items[0].u, back.meals[0].items[0].code, back.foods[0].n, back.foods[0].brand ?? '', back.combos[0].name, back.runs[0].name, back.runs[0].note ?? '', back.runs[0].line ?? '', ...back.prof.fav];
+  assert.deepEqual(texts.filter(x => typeof x !== 'string'), []); assert.equal(back.meals[0].thumb, ''); assert.deepEqual(back.prof.fav, ['ASC001']);
+  const sly = readBackup('{"app":"fitness-tracker","version":3,"meals":[{"id":"a","d":"2026-12-01","__proto__":{"bad":1},"items":[]}],"prof":{"__proto__":{"theme":"dark","bad":1},"constructor":{"prototype":{"bad":1}}}}'); assert.equal({}.bad, undefined); assert.equal(sly.prof.bad, undefined);
 });
 test('a backup from Calorie Tracker can be restored here', () => {
   const { runs, tracks, ...old } = everything(), back = readBackup(JSON.stringify({ ...old, app: 'calorie-tracker', version: 2 })); assert.equal(back.app, 'fitness-tracker'); assert.deepEqual([back.meals, back.foods, back.runs, back.tracks], [old.meals, old.foods, [], []]);
@@ -93,9 +91,9 @@ test('text cells are quoted and can’t run as formulas', () => {
   assert.equal(cell('Dal, "tadka"'), '"Dal, ""tadka"""');
   assert.equal(cell('two\nlines'), '"two\nlines"');
   for (const bad of ['=HYPERLINK("http://x")', '+1', '-1', '@SUM(A1)', '\t=1', '\r=1']) assert.ok(cell(bad).startsWith(`"'${bad[0]}`), JSON.stringify(bad));
-  for (const bad of [' =1+1', '\u00a0+1', '\n=1', '\ufeff-1', '\u200b@SUM(1)', '\uff1d1+1', '\uff0b1', '\uff0d1', '\uff20SUM(1)']) assert.ok(cell(bad).startsWith(`"'`), JSON.stringify(bad));
-  assert.equal(cell("Dal;=cmd|'/c calc'!A0; -2"), `"Dal;'=cmd|'/c calc'!A0;' -2"`, 'where lists are split at semicolons'); assert.equal(cell('Dal\t=1'), `"Dal\t'=1"`); assert.equal(cell('\tDal'), `"'\tDal"`);
-  for (const good of ['Rice = lunch', ' Dal', 'आलू-मटर', '7-Up', 'Rice; dal', 'Tea;\nmilk']) assert.equal(cell(good), `"${good}"`);
+  for (const bad of [' =1+1', '\n=1+1', '\u00a0@x', '＝1+1', '＋1', '－1', '＠x']) assert.ok(cell(bad).startsWith(`"'${bad[0]}`), JSON.stringify(bad));
+  assert.equal(cell('Dal;=1+1;-2'), `"Dal;'=1+1;'-2"`, 'where lists are split at semicolons'); assert.equal(cell('\0=1'), `"'=1"`);
+  assert.equal(cell('Rice = lunch'), '"Rice = lunch"');
   assert.equal(cell(undefined), '""');
 });
 

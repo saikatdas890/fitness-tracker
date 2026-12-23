@@ -111,6 +111,8 @@
 .going .far b { display: block; font-size: min(27vw, 7.25rem); line-height: 1; font-weight: 750; letter-spacing: -.055em; }
 .going .far span { color: var(--ink2); }
 .going .say { min-height: 1.5em; margin: 10px 0 6px; font-weight: 600; color: var(--warn-text); text-align: center; }
+.going .say.calm { color: var(--ink2); }
+.going > .btn { margin: 0 0 10px; }
 .goal-bar { width: min(280px, 80%); display: grid; gap: 6px; justify-items: end; margin-top: 16px; }
 .goal-bar .meter { width: 100%; }
 .stats.live { width: 100%; padding: 6px 0; gap: 22px 8px; }
@@ -132,13 +134,20 @@
 
 /* ---------- heart rate ---------- */
 .measure { margin-top: 14px; }
-.pulse-eye { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.no-cam { margin-top: 10px; }
 .beat { position: relative; display: grid; place-items: center; margin: 8px 0 4px; }
 .beat > * { grid-area: 1 / 1; }
 .beat > div { display: grid; justify-items: center; }
 .beat b { font-size: 4rem; line-height: 1; letter-spacing: -.045em; }
 .beat span { color: var(--ink2); font-weight: 500; }
 .beat .i { color: var(--tint); }
+.beat > .eye { width: 194px; height: 194px; border-radius: 50%; overflow: hidden; isolation: isolate; background: var(--fill); }
+.eye video { width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .25s; }
+.beat.live .eye video { opacity: 1; }
+.beat.held b, .beat.held span { color: #fff; text-shadow: 0 1px 10px #0009; }
+.beat.tap { touch-action: manipulation; user-select: none; -webkit-user-select: none; transition: transform .08s; }
+.beat.tap:active { transform: scale(.96); }
+.two-btns { display: flex; justify-content: center; gap: 28px; margin-top: 10px; }
 .wave { width: min(300px, 100%); height: 60px; margin-bottom: 10px; }
 .wave path { fill: none; stroke: var(--tint); stroke-width: 2.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .state .figure b { display: block; font-size: 5rem; font-weight: 700; line-height: 1.05; letter-spacing: -.05em; }

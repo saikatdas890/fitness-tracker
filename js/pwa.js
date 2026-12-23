@@ -4,6 +4,7 @@ import { toast } from './notify.js';
 import { alertBox, sheetOpen } from './sheet.js';
 import { keepData } from './files.js';
 import { phone } from './phone.js';
+import { program } from './trust.js';
 
 const HOUR = 36e5;
 
@@ -31,9 +32,10 @@ let site = null, outdated = false, offered = 0, later = 0, checked = 0;
 
 /* Call once, after the first draw. */
 export async function startPwa() {
+  if (location.hash !== '#shared') globalThis.caches?.delete('fitness-shared').catch(() => {});   // photos that nobody came for
   if (!isSecureContext || !navigator.serviceWorker || site) return;
   if (installed()) keepData();
-  try { site = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }); } catch (e) { console.warn('Offline use is off:', e.message); return; }
+  try { site = await navigator.serviceWorker.register(program('sw.js'), { updateViaCache: 'none' }); } catch (e) { console.warn('Offline use is off:', e.message); return; }
   if (!site) return;
   const watch = worker => worker?.addEventListener('statechange', () => { if (worker.state === 'installed' && site.active) offer(); });   // without an active one this is the first visit, not an update
   watch(site.installing); site.addEventListener('updatefound', () => watch(site.installing));
@@ -59,7 +61,8 @@ function update() {
 }
 
 /* ---------- photos from Android's share sheet ---------- */
-/* sw.js kept them and opened the app at #shared. Returns the files once, then forgets them; [] when there are none. */
+/* sw.js kept them and opened the app at #shared. Returns the files once, then forgets them; [] when there are none.
+   They may as well come from a website that posted a form, so nothing is done with them until the person says so. */
 export async function takeShared() {
   try {
     if (!await caches.has('fitness-shared')) return [];

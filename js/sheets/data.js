@@ -4,11 +4,11 @@ import { S, useStore, everything, restore, leaveDemo } from '../store.js';
 import { Section, Row, Note } from '../ui.js';
 import { Sheet, Done, openSheet, closeSheets, confirm, alertBox } from '../sheet.js';
 import { toast } from '../notify.js';
+import { drop } from '../live.js';
 import { phone } from '../phone.js';
 import { today, isDate, nice, gapDays, dayName } from '../util.js';
 import { backupName, packBackup, readBackup, contents, describe, mealsCsv, daysCsv, runsCsv, keepData, isKept } from '../files.js';
 import { giveFile } from '../give.js';
-import { drop } from '../live.js';
 
 const list = kind => [...S[kind].values()];
 const here = () => contents({ meals: list('meals'), days: list('days'), foods: list('foods'), combos: list('combos'), runs: list('runs') });
@@ -21,12 +21,13 @@ const ago = d => gapDays(d, today()) < 2 ? dayName(d) : nice(d, { day: 'numeric'
 
 /* ---------- restoring ---------- */
 /* Android files backups under several types, depending on the app that saved them, so all of those can be chosen; readBackup() then checks what is inside. */
+const LARGE = 3e8;   // bytes. Ten years of meals with photos and daily runs stay well below it
 const TYPES = '.json,application/json,text/json,text/plain,text/csv,application/octet-stream';
 export const FilePick = ({ class: c, onFile, children }) => html`<label class=${c}>${children}<input type="file" class="sr" accept=${TYPES} onChange=${e => { const f = e.currentTarget.files[0]; e.currentTarget.value = ''; if (f) onFile(f); }} /></label>`;
 
 /* Shows what is in a chosen file and restores it. Resolves to true once that is done, with every sheet closed. */
 export async function restoreFrom(file) {
-  let found; try { if (file.size > 3e8) throw new Error('This file is far too big for a backup.'); found = readBackup(await file.text()); } catch (e) { await alertBox({ title: 'This file can’t be restored', message: e.message }); return false; }
+  let found; try { if (file.size > LARGE) throw new Error('This file is far too large to be a backup.'); found = readBackup(await file.text()); } catch (e) { await alertBox({ title: 'This file can’t be restored', message: e.message }); return false; }
   if (S.demo) leaveDemo();
   if (!await openSheet(RestoreSheet, { found })) return false;
   closeSheets(); toast('Backup restored'); return true;
@@ -49,19 +50,18 @@ function RestoreSheet({ found, close }) {
 }
 
 /* ---------- deleting ---------- */
-/* what this app keeps outside its records: a recording in progress with its route, looks, keys and the last backup.
-   The iPhone app also stops recording by itself and reading Apple Health, and deletes the daily copies: see Store.forget() in ios/App */
+/* what this app keeps outside its database: looks, keys and the last backup; in the iPhone app also recordings, daily backups and settings of the app itself */
 async function forget() {
-  for (const box of ['localStorage', 'sessionStorage']) try { for (const k of Object.keys(window[box])) if (/^ft-/.test(k)) window[box].removeItem(k); } catch {}   // first, so that no key stays when something below fails
   globalThis.caches?.delete('fitness-shared').catch(() => {});   // photos another app sent
-  await drop(); await phone?.ask('forget');
+  await globalThis.readers?.forget().catch(() => {}); await phone?.ask('wipe');
+  for (const box of ['localStorage', 'sessionStorage']) try { for (const k of Object.keys(window[box])) if (/^ft-/.test(k)) window[box].removeItem(k); } catch {}
 }
 async function deleteAll() {
   if (S.demo) leaveDemo(); const mine = here();
-  if (!await confirm({ title: 'Delete everything?', message: `${mine ? `This deletes ${mine}, and` : 'This deletes'} your settings and any saved key ${phone ? 'from this phone, with the daily copies in the Files app. What was saved to Apple Health stays there' : 'from this browser'}.`, ok: 'Delete everything', bad: true })) return;
+  if (!await confirm({ title: 'Delete everything?', message: phone ? `This deletes ${mine ? `${mine}, ` : ''}your settings, any saved key and the backups in the Files app from this iPhone. What was saved to Apple Health stays there.` : `${mine ? `This deletes ${mine}, and` : 'This deletes'} your settings and any saved key from this browser.`, ok: 'Delete everything', bad: true })) return;
   if (!await confirm({ title: 'This can’t be undone', message: 'Without a backup, there is no way to get it back.', ok: 'Delete everything', cancel: 'Keep it', bad: true })) return;
-  try { await restore({ app: 'fitness-tracker', meals: [] }, 'replace'); } catch { return alertBox({ title: 'That didn’t work', message: 'Nothing was deleted. Reload the app, then try again.' }); }
-  try { await forget(); } catch { return alertBox({ title: 'Something is left', message: 'Your records are deleted, but not everything else. Reload the app, then delete everything once more.' }); }
+  try { await drop(); await restore({ app: 'fitness-tracker', meals: [] }, 'replace'); } catch { return alertBox({ title: 'That didn’t work', message: 'Nothing was deleted. Reload the app, then try again.' }); }
+  try { await forget(); } catch (e) { console.error(e); return alertBox({ title: 'Not everything is deleted', message: 'Your records are, but backups in the Files app may still be there. Delete them in the Files app, under Fit Tracker.' }); }
   closeSheets(); toast('Everything is deleted');
 }
 

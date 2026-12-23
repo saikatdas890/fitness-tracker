@@ -26,3 +26,18 @@ export function walkOf({ path = 'blocks', dist = 5000, v = 2.8, noise = USUAL, s
   }
   return { fixes, dist: d, secs: t, stopped: stops.reduce((a, s) => a + s[1], 0) };
 }
+
+/* What a step counter says about the same walk, [ms, steps, metres, steps a minute]: nothing for the first four seconds of walking, then all of it, every two seconds.
+   spot: [[from, to]] seconds in which someone moves without getting anywhere */
+export function stepsOf(w, { c = 100, metres = false, rate = true, spot = [] } = {}) {
+  const out = [], t0 = w.fixes[0].t; let n = 0, credit = 0, moving = 0, was = 0, before = t0 - 1000;
+  w.fixes.forEach((f, i) => {
+    const dt = (f.t - before) / 1000, on = (f.d - was) / dt > .2 || spot.some(([a, b]) => f.t - t0 > a * 1000 && f.t - t0 < b * 1000); before = f.t; was = f.d;
+    if (on) { moving += dt; n += c / 60 * dt; if (moving >= 4) credit = n; } else { moving = 0; credit = Math.max(credit, n - 2); n = credit; }
+    if (i % 2 === 0) out.push([f.t + 300, Math.floor(credit), metres ? f.d : undefined, rate ? moving >= 4 ? c : 0 : undefined]);
+  });
+  return out;
+}
+/* the same places as a phone in a building knows them: from the wifi around, or badly through a window */
+export const wifi = (fixes, seed = 3) => { const r = rng(seed); return fixes.filter((_, i) => i % 3 === 0).map(f => ({ ...f, acc: 25 + 45 * r.u(), speed: null, lat: f.lat + r.g() * 1.5e-4, lng: f.lng + r.g() * 1.5e-4 })); };
+export const byWindow = (fixes, seed = 5) => { const r = rng(seed); let x = 0, y = 0; return fixes.map(f => { x = x * .98 + r.g() * .6; y = y * .98 + r.g() * .6; return { ...f, acc: 12, speed: Math.max(0, .12 + .12 * r.g()), lat: 12.957 + y / 111195, lng: 77.716 + x / 108000 }; }); };

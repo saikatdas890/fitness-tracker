@@ -1,6 +1,7 @@
 /* Reads barcodes from the camera and from photos. The browser's own reader is used where there is one (Chrome on Android).
    Elsewhere ZXing does it in scan-worker.js, which is downloaded the first time it is needed (about 0.4 MB). */
 import { readBar } from './pack.js';
+import { program } from './trust.js';
 
 /* ---------- finding a barcode in one picture ---------- */
 const FORMATS = ['ean_13', 'ean_8', 'upc_a', 'upc_e'];
@@ -29,7 +30,7 @@ export function barcodeReader() {
   let eye, worker = null;   // eye: undefined until asked for, null when the browser has none
   const ask = ({ data, width, height }) => new Promise((ok, no) => {
     const fail = e => { e?.preventDefault?.(); worker?.terminate(); worker = null; no(new Error('reader')); };
-    worker ??= new Worker(new URL('../scan-worker.js', import.meta.url), { type: 'module' });
+    worker ??= new Worker(program('scan-worker.js'), { type: 'module' });
     worker.onmessage = e => e.data.fail ? fail() : ok(e.data); worker.onerror = fail;
     worker.postMessage({ data, width, height }, [data.buffer]);
   });
@@ -61,12 +62,6 @@ export async function readPhoto(file, reader) {
 }
 
 /* ---------- camera ---------- */
-/* resolves to a stream, or throws 'refused', 'missing' or 'busy' */
-export async function openCamera() {
-  if (!navigator.mediaDevices?.getUserMedia) throw new Error('missing');
-  try { return await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } } }); }
-  catch (e) { throw new Error({ NotAllowedError: 'refused', SecurityError: 'refused', NotFoundError: 'missing', OverconstrainedError: 'missing', NotSupportedError: 'missing' }[e.name] || 'busy'); }
-}
 const can = track => track?.getCapabilities?.() || {};
 export const hasTorch = stream => !!can(stream?.getVideoTracks()[0]).torch;
 /* torch on or off; keeps the picture in focus where the phone lets us */
