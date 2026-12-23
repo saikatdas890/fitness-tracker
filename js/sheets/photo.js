@@ -1,5 +1,6 @@
 /* Add a meal from photos or from a description.
      files  photos that were already taken or chosen: reading starts at once
+     shared true when they came from outside, by Android's share sheet: then it asks first
      way    'text' to describe the meal instead; text: what is already written
    Resolves to { items, name, thumb, note }, or undefined when it was cancelled. Also: picked, when the person chose the foods and amounts here;
    missed, the words that matched no food; text, the description. An item has odd: true when its amount made no sense.
@@ -18,7 +19,7 @@ import { MOST, WAYS, current, downloaded, photoOf, readBy, readMeal, trouble } f
 import { typed } from '../typed.js';
 import { openPick, openReader } from './index.js';
 
-export const PhotoSheet = ({ files, way, text, close }) => way === 'text' ? html`<${Describe} text=${text} close=${close} />` : html`<${Plate} files=${files} close=${close} />`;
+export const PhotoSheet = ({ files, shared, way, text, close }) => way === 'text' ? html`<${Describe} text=${text} close=${close} />` : html`<${Plate} files=${files} shared=${shared} close=${close} />`;
 
 const kcal = items => fmt(sumItems(items)[0], 0);
 const mealFrom = (items, thumb = '', note = '') => ({ items, name: autoName(items), thumb, note });
@@ -70,9 +71,14 @@ const Stuck = ({ shots = [], what, acts }) => html`<div class="state">${shots.le
 /* ---------- photos ---------- */
 let count = 0;
 const touch = () => matchMedia('(pointer: coarse)').matches;
+/* A website can pass photos off as shared ones, without a tap: see receive() in sw.js. So they only go to Google or Anthropic, or start the big download, once the person says so.
+   null when reading them stays on this device and downloads nothing */
+export const unasked = (n, way = current()) => way === 'device' && downloaded() ? null
+  : { title: n > 1 ? 'Read these photos?' : 'Read this photo?', body: `${n > 1 ? 'They were' : 'It was'} shared from outside this app. ${way === 'device' ? 'The photo reader has to be downloaded first, about 25 MB, once.' : `Reading ${n > 1 ? 'them sends them' : 'it sends it'} to ${WAYS[way].who}.`}`, fix: 'send', other: true };
 
-function Plate({ files, close }) {
-  const [shots, setShots] = useState([]), [stage, setStage] = useState(files?.length ? 'read' : 'choose'), [at, setAt] = useState({}), [by, setBy] = useState(current()), [rows, setRows] = useState([]), [hint, setHint] = useState({}), [what, setWhat] = useState(null);
+function Plate({ files, shared, close }) {
+  const [ask] = useState(() => shared && files?.length ? unasked(files.length) : null);
+  const [shots, setShots] = useState([]), [stage, setStage] = useState(ask ? 'stuck' : files?.length ? 'read' : 'choose'), [at, setAt] = useState({}), [by, setBy] = useState(current()), [rows, setRows] = useState([]), [hint, setHint] = useState({}), [what, setWhat] = useState(ask);
   const all = useRef([]), waiting = useRef([]), job = useRef(null), picks = useRef(rows), camera = useRef(), album = useRef();
   picks.current = rows;
   const chosen = rows.filter(r => r.on).map(r => r.item), thumb = () => all.current.find(s => s.thumb)?.thumb || '';
@@ -80,7 +86,7 @@ function Plate({ files, close }) {
   /* read the photos that have not been read yet */
   async function read(way = current()) {
     job.current?.abort(); const mine = job.current = new AbortController(), live = () => job.current === mine; let fresh = false;
-    setBy(way); setAt({}); setStage('read');
+    setBy(way); setAt({}); setStage('read'); setWhat(null);
     try {
       const list = waiting.current; for (const s of list) if (!s.blob) Object.assign(s, await photoOf(s.file));
       const r = await readMeal({ photos: list.map(s => s.blob), way, signal: mine.signal, onProgress: p => { if (live()) { fresh ||= p.step === 'download'; setAt({ ...p, fresh }); } } });
@@ -96,13 +102,13 @@ function Plate({ files, close }) {
     }
   }
   const drop = gone => { gone.forEach(s => URL.revokeObjectURL(s.url)); all.current = all.current.filter(s => !gone.includes(s)); waiting.current = waiting.current.filter(s => !gone.includes(s)); setShots(all.current); };
-  async function take(list) {
+  async function take(list, wait) {
     const free = MOST - all.current.length; if (list.length > free) toast(`A meal takes up to ${plural(all.current.length + free, 'photo')}, so the rest were left out.`);
     const news = [...list].slice(0, free).map(file => ({ id: ++count, file, url: URL.createObjectURL(file) })); if (!news.length) return;
-    all.current = [...all.current, ...news]; waiting.current = [...waiting.current, ...news]; setShots(all.current); setWhat(null); read();
+    all.current = [...all.current, ...news]; waiting.current = [...waiting.current, ...news]; setShots(all.current); if (!wait) read();
   }
   const stop = () => { job.current?.abort(); job.current = null; if (rows.length) { drop(waiting.current); return setStage('pick'); } setWhat({ title: 'Reading stopped', fix: 'again', other: true }); setStage('stuck'); };
-  useEffect(() => { if (files?.length) take(files); return () => { job.current?.abort(); job.current = null; all.current.forEach(s => URL.revokeObjectURL(s.url)); }; }, []);
+  useEffect(() => { if (files?.length) take(files, ask); return () => { job.current?.abort(); job.current = null; all.current.forEach(s => URL.revokeObjectURL(s.url)); }; }, []);
 
   /* on a computer, photos can also be dropped or pasted */
   const drops = useRef(); drops.current = list => { const pics = [...list].filter(f => f.type.startsWith('image/')); if (pics.length && stage !== 'read') take(pics); };
@@ -126,7 +132,7 @@ function Plate({ files, close }) {
       <p class="sec-f">${touch() ? 'Shoot from above, with the whole plate in view.' : 'You can also drop a photo here, or paste one.'}</p><${ReaderLine} by=${by} onClick=${reader} note=${by === 'device' && !downloaded() && 'Downloads 25 MB once'} />`}
     ${stage === 'read' && html`<${Reading} shots=${shots} by=${by} at=${at} onStop=${stop} />`}
     ${stage === 'stuck' && html`<${Stuck} shots=${shots} what=${what} acts=${[
-      { again: [what.body ? 'Try again' : 'Read it again', () => read(by)], photo: [touch() ? 'Take another photo' : 'Choose another photo', pickFile(touch() ? camera : album)], key: ['Change key', reader], reader: ['Choose another way', reader] }[what.fix],
+      { send: [by === 'device' ? 'Download and read' : `Read with ${WAYS[by].name}`, () => read(by)], again: [what.body ? 'Try again' : 'Read it again', () => read(by)], photo: [touch() ? 'Take another photo' : 'Choose another photo', pickFile(touch() ? camera : album)], key: ['Change key', reader], reader: ['Choose another way', reader] }[what.fix],
       by !== 'device' && what.other && ['Read it on this device', () => read('device')], ['Search instead', instead]]} />`}
     ${stage === 'pick' && html`<${Shots} shots=${shots} onAdd=${pickFile(touch() ? camera : album)} />
       <p class="hint t-sub dim">${what ? `${what.title}. ${what.body}` : hint.miss ? `This looks like ${hint.miss}, which isn’t in the food list. Choose something close.` : hint.weak ? 'This photo was hard to read, so these may be wrong.' : 'Tap each dish you see, then set how much.'}</p>

@@ -131,3 +131,39 @@ test('a shared photo waits for the app, and is handed over once', async () => {
   assert.deepEqual(await Promise.all(files.map(async f => [f.name, f.type, await f.text()])), [['खाना 1.jpg', 'image/jpeg', 'first'], ['b.png', 'image/png', 'second']]);
   assert.deepEqual(await takeShared(), []); assert.equal(store.has('fitness-shared'), false);
 });
+const photo = (name = 'a.jpg', type = 'image/jpeg', size = 9) => new File([new Uint8Array(size)], name, { type });
+/* what the browser hands over when something is posted to the share address: from a page, with where it came from, or from the share sheet */
+async function posted(photos, { origin, referrer = '', broken } = {}) {
+  store.clear(); const sw = start(version('one', ONE), ONE), form = { getAll: k => k === 'photos' ? photos : [] };
+  const res = await sw.fire('fetch', { request: { url: at('share'), method: 'POST', mode: 'navigate', referrer, headers: new Headers(origin ? { origin } : {}), formData: async () => { if (broken) throw new TypeError('not a form'); return form; } } });
+  return { to: res.headers.get('location'), kept: [...(store.get('fitness-shared') || new Map()).values()].map(r => decodeURIComponent(r.headers.get('x-name'))) };
+}
+test('another website can’t pass off photos as shared ones', async () => {
+  for (const from of [{ origin: 'https://evil.example' }, { origin: 'null', referrer: 'https://evil.example/' }, { referrer: 'http://evil.example/page' }, { origin: 'https://someone.github.io.evil.example' }]) assert.deepEqual(await posted([photo()], from), { to: SITE, kept: [] }, JSON.stringify(from));
+  for (const from of [{}, { origin: 'null' }, { referrer: 'android-app://com.whatsapp/' }, { origin: 'https://someone.github.io', referrer: SITE }]) assert.deepEqual(await posted([photo()], from), { to: SITE + '#shared', kept: ['a.jpg'] }, JSON.stringify(from));
+});
+test('a few photos are taken from the share sheet, and nothing else', async () => {
+  assert.deepEqual((await posted([photo('page.html', 'text/html'), photo('b.svg.exe', 'application/x-msdownload'), photo('c.png', 'image/png'), photo('d', 'image/пнг')])).kept, ['c.png']);
+  assert.equal((await posted(Array.from({ length: 40 }, (_, i) => photo(`${i}.jpg`)))).kept.length, 5);
+  for (const list of [[], ['only text'], [photo('page.html', 'text/html')], [photo('empty.jpg', 'image/jpeg', 0)], [{ name: 'huge.jpg', type: 'image/jpeg', size: 1e9 }]]) assert.deepEqual(await posted(list), { to: SITE, kept: [] }, list[0]?.name);
+  assert.deepEqual(await posted([photo()], { broken: true }), { to: SITE, kept: [] });
+});
+/* a website that hides its address looks like the share sheet, so this is what keeps it from using someone's key */
+test('photos from outside only go to a company, or start the big download, once the person says so', async () => {
+  const { unasked } = await import('../js/sheets/photo.js'), had = globalThis.localStorage, kept = {}; Object.defineProperty(globalThis, 'localStorage', { value: { getItem: k => kept[k] ?? null }, configurable: true, writable: true });
+  assert.match(APP, /openPhoto\(\{ files, shared: true \}\)/);
+  assert.match(unasked(1, 'gemini').body, /sends it to Google\./); assert.match(unasked(4, 'claude').body, /sends them to Anthropic\./); assert.match(unasked(1, 'device').body, /downloaded first/);
+  kept['ft-eye'] = '1'; assert.equal(unasked(1, 'device'), null, 'nothing leaves this device'); assert.equal(unasked(1, 'gemini').fix, 'send'); globalThis.localStorage = had;
+});
+
+/* ---------- the page's own rules ---------- */
+test('the page only runs its own files, and talks to nobody else than it says', () => {
+  const rules = Object.fromEntries(PAGE.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1].split(';').map(r => { const [k, ...v] = r.trim().split(' '); return [k, v.join(' ')]; }));
+  assert.equal(rules['default-src'], "'self'"); assert.equal(rules['script-src'], "'self'"); assert.equal(rules['worker-src'], "'self'"); for (const k of ['object-src', 'frame-src', 'base-uri', 'form-action']) assert.equal(rules[k], "'none'", k);
+  assert.deepEqual(rules['connect-src'].split(' ').slice(1).sort(), ['https://api.anthropic.com', 'https://generativelanguage.googleapis.com', 'https://tiles.openfreemap.org', 'https://world.openfoodfacts.org']);
+  assert.ok(PAGE.indexOf('Content-Security-Policy') < PAGE.search(/<(script|link|style|img)\b/), 'rules only count for what comes after them');
+});
+test('nothing starts when another website shows the page inside its own', () => {
+  const boot = inside => { let stopped = 0; const part = () => ({ dataset: {}, append() {} }), box = { stop: () => { stopped++; }, location: { pathname: '/fitness-tracker/' }, localStorage: { getItem: () => null }, document: { documentElement: part(), createElement: part } }; box.top = { location: { get href() { if (inside === 'theirs') throw new Error('Blocked a frame'); return SITE; } } }; vm.runInNewContext(read('js/boot.js'), box); return stopped; };
+  assert.equal(boot('on its own, or in a page of the same site'), 0); assert.equal(boot('theirs'), 1); const [first, ...later] = [...PAGE.matchAll(/<script\b[^>]*src="([^"]+)"/g)].map(m => m[1]); assert.equal(first, 'js/boot.js'); assert.ok(later.includes('js/app.js'));
+});

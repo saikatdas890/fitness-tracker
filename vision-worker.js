@@ -9,7 +9,7 @@
 import * as ort from './vision/ort.mjs';
 
 const base = new URL('./vision/', import.meta.url), CACHE = 'fitness-vision-';
-const RUNTIME = 3798999;   // bytes of the two runtime files; the size of the model is in labels.json
+const RUNTIME = 3798999, PROGRAM = '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d';   // bytes of the two runtime files, and the checksum of what is in them; those of the model are in labels.json
 let ready = null, loading = null;
 
 /* the body of a response, reporting bytes as they arrive */
@@ -18,6 +18,7 @@ async function drain(res, onBytes) {
   const parts = []; for (const r = res.body.getReader(); ;) { const { done, value } = await r.read(); if (done) break; parts.push(value); onBytes(value.byteLength); }
   return new Blob(parts).arrayBuffer();
 }
+const sum = async b => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map(x => x.toString(16).padStart(2, '0')).join('');
 async function load(tell, signal) {
   const at = new URL('labels.json', base).href, live = await fetch(at, { cache: 'no-cache', signal }).catch(() => null), list = live?.ok ? live : await caches.match(at).catch(() => null);   // the saved copy works offline
   if (!list) throw new Error('download');
@@ -35,11 +36,10 @@ async function load(tell, signal) {
     const r = await fetch(u, { signal }); if (!r.ok) throw new Error('download');
     const b = await drain(r, count); store?.put(u, new Response(b)).catch(() => {}); return b;
   }));
-  const run = parts.slice(0, meta.runtime), model = new Uint8Array(await new Blob(parts.slice(meta.runtime, -1)).arrayBuffer());
-  const sum = [...new Uint8Array(await crypto.subtle.digest('SHA-256', model))].map(x => x.toString(16).padStart(2, '0')).join('');
-  if (sum !== meta.sha256) { await caches.delete(name).catch(() => {}); throw new Error('download'); }
-  ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = false;
-  ort.env.wasm.wasmBinary = await new Response(new Blob(run).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const run = await new Response(new Blob(parts.slice(0, meta.runtime)).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer().catch(() => null), model = new Uint8Array(await new Blob(parts.slice(meta.runtime, -1)).arrayBuffer());
+  /* a program that isn't the one this was written for never runs, and a damaged copy is fetched again the next time */
+  if (!run || await sum(run) !== PROGRAM || await sum(model) !== meta.sha256) { await caches.delete(name).catch(() => {}); throw new Error('download'); }
+  ort.env.wasm.numThreads = 1; ort.env.wasm.proxy = false; ort.env.wasm.wasmBinary = run;
   const net = await ort.InferenceSession.create(model, { executionProviders: ['wasm'] });
   return { meta, net, words: new Int8Array(parts.at(-1)) };
 }

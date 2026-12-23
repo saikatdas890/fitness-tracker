@@ -52,6 +52,11 @@ test('damaged records are repaired or left out, never trusted', () => {
   assert.equal(back.runs.length, 1); const [r] = back.runs; assert.deepEqual([r.m, r.s, r.type, r.src, r.line, r.best, r.splits], [0, 1e6, 'run', 'typed', undefined, undefined, [[0, 0, 0, 0]]]); assert.deepEqual(back.tracks, [{ id: 'q', n: 2, s: '??' }]);
 });
 
+test('one record that can’t even be read as text doesn’t keep the others out', () => {
+  const odd = { toString: 'x', valueOf: 1 }, back = readBackup(JSON.stringify({ app: 'fitness-tracker', version: 3, saved: odd, prof: { age: odd, theme: odd }, meals: [{ id: odd, name: 'gone' }, { id: 'a', d: '2026-12-01', name: odd, thumb: odd, items: [{ n: odd, g: odd, v: odd }] }, { id: 'b', name: 'Lunch' }], days: [{ d: '2026-12-01', water: odd, pulse: [[odd, odd]] }], runs: [{ id: 'r', line: odd, m: odd, splits: [[odd]] }] }));
+  assert.deepEqual([back.meals.map(m => m.name), back.saved, back.prof, back.runs.length], [['[object Object]', 'Lunch'], '', {}, 1]);
+  assert.throws(() => readBackup('{"app":"fitness-tracker","meals":' + '['.repeat(2e5) + ']'.repeat(2e5) + '}'), /isn’t a backup|part of it is missing/);
+});
 test('a backup from Calorie Tracker can be restored here', () => {
   const { runs, tracks, ...old } = everything(), back = readBackup(JSON.stringify({ ...old, app: 'calorie-tracker', version: 2 })); assert.equal(back.app, 'fitness-tracker'); assert.deepEqual([back.meals, back.foods, back.runs, back.tracks], [old.meals, old.foods, [], []]);
   assert.throws(() => readBackup(JSON.stringify({ ...old, app: 'calorie-tracker', version: 3 })), /newer version/);
@@ -84,7 +89,8 @@ test('text cells are quoted and can’t run as formulas', () => {
   assert.equal(cell('Dal, "tadka"'), '"Dal, ""tadka"""');
   assert.equal(cell('two\nlines'), '"two\nlines"');
   for (const bad of ['=HYPERLINK("http://x")', '+1', '-1', '@SUM(A1)', '\t=1', '\r=1']) assert.ok(cell(bad).startsWith(`"'${bad[0]}`), JSON.stringify(bad));
-  assert.equal(cell('Rice = lunch'), '"Rice = lunch"');
+  for (const bad of [' =1+1', '\u00a0+1', '\n=1', '\ufeff-1', '\u200b@SUM(1)', '\uff1d1+1', '\uff0b1', '\uff0d1', '\uff20SUM(1)']) assert.ok(cell(bad).startsWith(`"'`), JSON.stringify(bad));
+  for (const good of ['Rice = lunch', ' Dal', 'आलू-मटर', '7-Up']) assert.equal(cell(good), `"${good}"`);
   assert.equal(cell(undefined), '""');
 });
 

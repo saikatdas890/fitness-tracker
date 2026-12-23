@@ -51,6 +51,7 @@ const STILL = { run: [.7, 1.2], walk: [.35, .7] };   // m/s: slower than the fir
 const GOOD = 20, USABLE = 40;                        // m of accuracy
 const GAP = 12, ACROSS = { run: 6, walk: 2.5 };      // s without a position before the time in between is looked at on its own, and the fastest it can have been in m/s
 const JOG = 2.05;                                    // m/s, about 8 min per km: from here on hardly anyone still walks
+const FAR = 1e6;                                     // m, as in model.js. A file can claim any distance, and each kilometre of it is a split to work out
 const NAME = { run: 'Run', walk: 'Walk', auto: 'Recording' };
 
 /* type 'auto' finds out by itself whether it is a run or a walk. indoor: distance comes from steps. goal: { m } or { s } */
@@ -72,7 +73,7 @@ export function recorder({ type = 'run', kg = 70, unit = 'km', autoPause = true,
 
   /* distance has grown by d metres, up to time t: calories, splits and the goal follow from it */
   function gain(d, t) {
-    const was = m, s1 = moving(t), s0 = Math.min(counted, s1); m += d; counted = s1;
+    d = Math.min(d, FAR - m); const was = m, s1 = moving(t), s0 = Math.min(counted, s1); m += d; counted = s1;
     slab.m += d; slab.s += s1 - s0; if (slab.alt == null) slab.alt = alt; if (slab.m >= 50) burn();
     while (Math.floor(m / U.m + 1e-9) > splits.length) {
       const at = (splits.length + 1) * U.m, s = s0 + (s1 - s0) * (d ? (at - was) / d : 1), took = s - mark.s;
@@ -233,8 +234,9 @@ export function thin(p, e) {
 }
 
 /* ---------- keeping every point ----------
-   One short string for each column: the difference to the row before, in the text form that Google uses for routes. An hour takes about 25 KB. */
-const COLS = [['s', 10], ['lat', 1e6], ['lng', 1e6], ['alt', 10], ['m', 10], ['hr', 1], ['cad', 1], ['gap', 1], ['t', 10]];
+   One short string for each column: the difference to the row before, in the text form that Google uses for routes. An hour takes about 25 KB.
+   Each has a scale and the most it can be, up or down */
+const COLS = [['s', 10, 2e6], ['lat', 1e6, 90], ['lng', 1e6, 360], ['alt', 10, 1e5], ['m', 10, FAR], ['hr', 1, 300], ['cad', 1, 1e6], ['gap', 1, 1], ['t', 10, 2e6]];
 export function pack(pts) {
   const out = { n: pts.length };
   COLS.forEach(([name, scale], c) => {
@@ -244,12 +246,13 @@ export function pack(pts) {
   });
   return out;
 }
-/* back to rows of [seconds moving, lat, lng, height, metres, heart rate, cadence, 1 where a new line begins, seconds since the start] */
+/* back to rows of [seconds moving, lat, lng, height, metres, heart rate, cadence, 1 where a new line begins, seconds since the start].
+   A damaged column is read up to where it stops making sense: a distance without an end would keep the charts drawing for ever */
 export function unpack(t) {
-  const n = Math.min(2e5, t?.n | 0), rows = Array.from({ length: n }, () => [0, 0, 0, null, 0, 0, 0, 0, 0]);
-  COLS.forEach(([name, scale], c) => {
+  const n = Math.max(0, Math.min(2e5, t?.n | 0)), rows = Array.from({ length: n }, () => [0, 0, 0, null, 0, 0, 0, 0, 0]);
+  COLS.forEach(([name, scale, most], c) => {
     const s = t?.[name]; if (typeof s !== 'string') return; let v = 0, i = 0;
-    for (let r = 0; r < n && i < s.length; r++) { let u = 0, f = 1, x; do { x = s.charCodeAt(i++) - 63; u += (x & 31) * f; f *= 32; } while (x >= 32 && i < s.length); v += u % 2 ? -(u + 1) / 2 : u / 2; rows[r][c] = v / scale; }
+    for (let r = 0; r < n && i < s.length; r++) { let u = 0, f = 1, x; do { x = s.charCodeAt(i++) - 63; u += (x & 31) * f; f *= 32; } while (x >= 32 && i < s.length); v += u % 2 ? -(u + 1) / 2 : u / 2; if (!(Math.abs(v / scale) <= most)) return; rows[r][c] = v / scale; }
   });
   return rows;
 }

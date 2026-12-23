@@ -27,6 +27,14 @@ test('files from watches are read in any of their forms', async () => {
   const packed = new Uint8Array(await new Response(new Blob([fitOf(rows)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()); assert.equal((await readFile(packed))[0].rows.length, rows.length);
   await assert.rejects(readFile(fitOf([]), 'empty.fit'), /“empty.fit” has no times/);
 });
+test('a file that is cut off, or made to fill the memory, is turned away in plain words', async () => {
+  const whole = fitOf(rows); for (const n of [15, 20, 40]) await assert.rejects(readFile(whole.slice(0, n)), e => e.message === 'This file is damaged, so it can’t be read.', `${n} bytes`);
+  const zeros = new Uint8Array(1 << 20); let left = 80; const bomb = new Uint8Array(await new Response(new ReadableStream({ pull(c) { left-- ? c.enqueue(zeros) : c.close(); } }).pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  assert.ok(bomb.length < 1e5); await assert.rejects(readFile(bomb), /too big/); await assert.rejects(readFile({ byteLength: 1e9 }), /too big/); await assert.rejects(readFile(bomb.slice(0, 5000)), /damaged/, 'cut off in the middle');
+  /* a million records of no bytes at all: only their headers */
+  const none = new Uint8Array(1.1e6); none.set([14, 0x20, 0, 0, ...[0, 1, 2, 3].map(i => 1.09e6 >> 8 * i & 255), ...'.FIT'.split('').map(c => c.charCodeAt()), 0, 0, 0x40, 0, 0, 21, 0, 0]); await assert.rejects(readFile(none), /too big/);
+  await assert.rejects(readFile(new TextEncoder().encode('<!DOCTYPE gpx [<!ENTITY a "aaaa"><!ENTITY b "&a;&a;&a;&a;">]><gpx><trk><name>&b;</name></trk></gpx>')), /damaged/);
+});
 test('a run can be handed to other apps', () => {
   const { run, track } = replay(rows, { type: 'run', kg: 70 }), xml = toGpx(run, 'Tom & "Jerry" <3', unpack(track)); assert.match(xml, /^<\?xml/); assert.ok(xml.includes('<name>Tom &amp; &quot;Jerry&quot; &lt;3</name><type>running</type>')); assert.equal(xml.match(/<trkpt /g).length, unpack(track).length); assert.ok(xml.includes('<gpxtpx:hr>150</gpxtpx:hr>')); assert.equal(xml.match(/<trkseg>/g).length, xml.match(/<\/trkseg>/g).length);
 });

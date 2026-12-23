@@ -51,9 +51,9 @@ While it records, keep it on screen. It stops the screen from turning off by its
 
 What you record stays in this browser, or in the iPhone app, on this device. It does not sync, and clearing the browser's data for the site deletes it.
 
-These things leave the device: photos and descriptions of meals, if you choose Gemini or Claude to read them; the number on a pack, which is looked up at Open Food Facts; and requests for map pictures, from which OpenFreeMap can tell which area you look at. Maps can be turned off.
+These things leave the device: photos and descriptions of meals, if you choose Gemini or Claude to read them; the number on a pack, which is looked up at Open Food Facts; and requests for map pictures, from which OpenFreeMap can tell which area you look at. Maps can be turned off. A photo that another app shares here is only sent once you tap to send it.
 
-**Settings > Your data** saves everything to one file, restores it, exports CSV files, and deletes everything. A backup from Calorie Tracker can be restored here too. When both sites are open in the same browser, the first start copies the meals by itself.
+**Settings > Your data** saves everything to one file, restores it, exports CSV files, and deletes everything. In the iPhone app that includes its daily copies in the Files app, and it stops recording by itself. A backup from Calorie Tracker can be restored here too. When both sites are open in the same browser, the first start copies the meals by itself.
 
 ## Run it
 

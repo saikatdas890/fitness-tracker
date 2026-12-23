@@ -8,6 +8,7 @@ import { phone } from '../phone.js';
 import { today, isDate, nice, gapDays, dayName } from '../util.js';
 import { backupName, packBackup, readBackup, contents, describe, mealsCsv, daysCsv, runsCsv, keepData, isKept } from '../files.js';
 import { giveFile } from '../give.js';
+import { drop } from '../live.js';
 
 const list = kind => [...S[kind].values()];
 const here = () => contents({ meals: list('meals'), days: list('days'), foods: list('foods'), combos: list('combos'), runs: list('runs') });
@@ -48,17 +49,20 @@ function RestoreSheet({ found, close }) {
 }
 
 /* ---------- deleting ---------- */
-/* what this app keeps outside its database: looks, keys and the last backup */
-function forget() {
+/* what this app keeps outside its records: a recording in progress with its route, looks, keys and the last backup.
+   The iPhone app also stops recording by itself and reading Apple Health, and deletes the daily copies: see Store.forget() in ios/App */
+async function forget() {
+  await drop(); await phone?.ask('forget');
   globalThis.caches?.delete('fitness-shared').catch(() => {});   // photos another app sent
   for (const box of ['localStorage', 'sessionStorage']) try { for (const k of Object.keys(window[box])) if (/^ft-/.test(k)) window[box].removeItem(k); } catch {}
 }
 async function deleteAll() {
   if (S.demo) leaveDemo(); const mine = here();
-  if (!await confirm({ title: 'Delete everything?', message: `${mine ? `This deletes ${mine}, and` : 'This deletes'} your settings and any saved key from this browser.`, ok: 'Delete everything', bad: true })) return;
+  if (!await confirm({ title: 'Delete everything?', message: `${mine ? `This deletes ${mine}, and` : 'This deletes'} your settings and any saved key ${phone ? 'from this phone, with the daily copies in the Files app' : 'from this browser'}.`, ok: 'Delete everything', bad: true })) return;
   if (!await confirm({ title: 'This can’t be undone', message: 'Without a backup, there is no way to get it back.', ok: 'Delete everything', cancel: 'Keep it', bad: true })) return;
   try { await restore({ app: 'fitness-tracker', meals: [] }, 'replace'); } catch { return alertBox({ title: 'That didn’t work', message: 'Nothing was deleted. Reload the app, then try again.' }); }
-  forget(); closeSheets(); toast('Everything is deleted');
+  try { await forget(); } catch { return alertBox({ title: 'Something is left', message: 'Your records are deleted, but not everything else. Reload the app, then delete everything once more.' }); }
+  closeSheets(); toast('Everything is deleted');
 }
 
 /* ---------- the screen ---------- */

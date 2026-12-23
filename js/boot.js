@@ -1,2 +1,4 @@
 /* Runs before the first paint so the chosen theme never flashes the wrong colours. */
 try { var look = JSON.parse(localStorage.getItem('ft-look')) || []; if (look[0]) document.documentElement.dataset.look = look[0]; if (look[1]) document.documentElement.dataset.accent = look[1]; } catch (e) {}
+/* A website can show this page inside its own, unseen, and lead someone's finger to a button in it. Most browsers keep what is saved here away from it, but not all of them, so there nothing starts. */
+try { top.location.href; } catch (e) { stop(); var link = document.createElement('a'), body = document.createElement('body'); link.href = location.pathname; link.target = '_blank'; link.rel = 'noopener'; link.textContent = 'Open Fitness Tracker'; body.append(link); document.documentElement.append(body); }

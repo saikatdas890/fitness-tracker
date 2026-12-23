@@ -91,6 +91,15 @@ test('the points survive being packed', () => {
   back.forEach((p, i) => { near(p[1], pts[i][1], 1e-6); near(p[2], pts[i][2], 1e-6); near(p[4], pts[i][4], .06); assert.equal(p[5], pts[i][5]); assert.equal(p[0], pts[i][0]); });
   assert.deepEqual(unpack({ n: 3 }).length, 3); assert.deepEqual(unpack(null), []); assert.deepEqual(unpack({ n: 2, lat: '!!!' }).length, 2);
 });
+test('a damaged or made-up track never holds a number that nothing could draw', () => {
+  const huge = '~'.repeat(260) + 'A'; for (const k of ['s', 'lat', 'lng', 'alt', 'm', 'hr', 'cad', 'gap', 't']) {
+    const rows = unpack({ n: 4, s: '????', m: '?~B??', [k]: '?' + huge + '??' }); assert.equal(rows.length, 4); assert.ok(rows.flat().every(x => x === null || (Number.isFinite(x) && Math.abs(x) <= 2e6)), `${k}: ${JSON.stringify(rows)}`);
+  }
+  assert.deepEqual(unpack({ n: -5, m: '?' }), []);
+});
+test('a file can’t claim a distance that takes for ever to split up', () => {
+  const at = (i, m) => ({ t: 1.7e12 + i * 1000, lat: 12.9, lng: 77.5, m }); for (const list of [[at(0, 0), at(1, 1e15)], Array.from({ length: 3000 }, (_, i) => at(i, i % 2 * 1e6))]) { const { run: r } = replay(list, { type: 'run', kg: 70 }); assert.equal(r.m, 1e6); assert.equal(r.splits.length, 1000); }
+});
 test('the fastest stretch is found wherever it is', () => {
   const rows = []; let m = 0; for (let s = 0; s <= 1200; s += 5) { rows.push([s, m]); m += 5 * (s >= 400 && s < 700 ? 4 : 2.5); }
   const b = fastest(rows); near(b[1000], 250, 1); near(b[400], 100, 1); assert.equal(b[5000], undefined); assert.deepEqual(fastest([]), {});

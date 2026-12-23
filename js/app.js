@@ -31,7 +31,7 @@ function route() {
   return !!act;   // true when the address opened something straight away
 }
 async function addShared() {
-  const files = await takeShared(), r = files.length && await openPhoto({ files });
+  const files = await takeShared(), r = files.length && await openPhoto({ files, shared: true });
   if (r?.items?.length) openMeal({ meal: { ...r, d: today(), slot: openSlot(today(), nowSlot()) } });
 }
 function Dock() {

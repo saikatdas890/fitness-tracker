@@ -58,16 +58,21 @@ async function file(path, event) {
   return fetch(link(path), { cache: 'no-cache' });
 }
 
-/* Android's share sheet posts photos here (share_target in the manifest). They wait in a cache while the app opens. */
+/* Android's share sheet posts photos here (share_target in the manifest). They wait in a cache while the app opens.
+   Any website can post here too, without a tap. One that gives its address is turned away. One that hides it can't be told from the share sheet,
+   so js/sheets/photo.js asks before photos that arrived this way go to anyone. */
+const MOST = 5, BIG = 5e7;   // photos, one more than a meal takes, so that the app can say the rest were left out; and bytes in one of them
 async function receive(request) {
-  const photos = (await request.formData()).getAll('photos').filter(f => f.size);
+  const open = to => Response.redirect(new URL(to, location), 303), from = [request.headers.get('origin'), request.referrer].find(x => /^https?:/.test(x));
+  if (from && new URL(from).origin !== location.origin) return open('./');
+  const form = await request.formData().catch(() => null), photos = (form?.getAll('photos') || []).filter(f => f.size && f.size <= BIG && /^image\/[\w.+*-]+$/.test(f.type)).slice(0, MOST); if (!photos.length) return open('./');
   await caches.delete(SHARED); const box = await caches.open(SHARED);
   for (const [i, f] of photos.entries()) await box.put(`shared/${i}`, new Response(f, { headers: { 'content-type': f.type, 'x-name': encodeURIComponent(f.name) } }));
-  return Response.redirect(new URL('./#shared', location), 303);
+  return open('./#shared');
 }
 
 /* written by tools/build_sw.mjs, do not edit */
-const VERSION = '2f711701f4';
+const VERSION = 'e924750c2f';
 const FILES = {
   'css/activity.css': 'WoMspREtoVeKbiTJJ8RVmRfygTxrF63BrFLVSAh9hws=',
   'css/add.css': 'WtYesciz7PRfvRhhrpAfS86F9tnQ5tD5T9fTN4FpPF0=',
@@ -88,18 +93,18 @@ const FILES = {
   'icon-walk-192.png': 'BvQFODQBOSshAQvb5eCQ8CLFM4sAAyG4JnH/z4ruYoY=',
   'icon-water-192.png': 't65hBginUgBSaMxo/0RTsHAxbIB80n3cLR6j3C5iKZk=',
   'icon.svg': 'Zy/jQJLnUIOPI3ZQBVq1rrE/JvA0bwgv+DeM6JnFPFk=',
-  'index.html': 'hbBBgVMfGa2UWSBAJzAPpgZt8PobRJTX3VBwtCAFwkE=',
+  'index.html': 'Aq5gl/OVdoyU3Ax6ZKdytn34c8Do4cyOTtP8xUFhR60=',
   'js/activity.js': 'QqL7K8x3nYOO44nfed86mPyjBcK3du+9+DJeeqdEnqk=',
-  'js/app.js': 'bUjW5zNnxmA7QyxhEvV68oeyDFx/EFT8uMCuZECq7mg=',
+  'js/app.js': 'b8K6+AXC3f3nEsdqrB+FEuiihhzpGXzfJjk5yeUsdEA=',
   'js/barcode.js': 'bhCE6M8rjFMkXA8ATcSGk4fJjE0t+xxnG80szyQUh0Y=',
-  'js/boot.js': 'aYkf7Dx7fYmxN3B2KXDUVjkh2hl0QR0rxe35y9RaoN0=',
+  'js/boot.js': 'Kdc8JttrflldlxCcgB4QcV/ng93E2u3sc6kBLUznb8A=',
   'js/charts.js': 'cjsGgDXlix0aAj5FLHmMbh4f2u5s84oDXqajhoxCAyo=',
   'js/demo.js': 'PUEmQoJtAwFQeM/t4DoL7zdV0GAb72TLK/TEgMnaciQ=',
   'js/disk.js': 'ctBqfuMFxqFLINjRBrAnSx9AVT1IDMk9xr2100byIHg=',
-  'js/files.js': 'FNy0PfRb1tLBPuBUuYBriGxmfczMP3Gp6RVJtGCUFcE=',
+  'js/files.js': 'Y0WwydzP2hBOQ0OjKZIkUARK3d54qqG5kBK5ahC8iWs=',
   'js/foods.js': 'U5Aim41WlJ9OqNjJQ7Ftw4FY1HSc/2uAfj3n+KCU/ps=',
   'js/give.js': '6ss2mWPH24u3TvEaIwuSTRil/B9oMxOlGW+etPe4OzU=',
-  'js/gpx.js': 'JMd2RUPcnYcn1DFHZK8rmr1Q3HVDxjuiFmHEcZq/IB4=',
+  'js/gpx.js': 'Xyx6j2QsakQdzogZuwesOqWmZcjcmNa9C77q33YLT+w=',
   'js/health.js': 'dsEcLwQunZcCVrxFFQHVTjYxTiz59O4TKmrBqNmRo/w=',
   'js/icons.js': 'DY6NL6LlaubdjfGo0B4mnXnV6DBv8o9yTDyqeoENV18=',
   'js/ideas.js': 'YfVvpUhJQO5XeEnyUPLN/58shz7b9ykiDpqG16jYF8E=',
@@ -120,16 +125,16 @@ const FILES = {
   'js/sheets/add.js': 'QYyKOtAOYT+hIGxTSWW9chYpj6hAKDatrwk4xpxhxpE=',
   'js/sheets/body.js': 'XRM5yTLjw8pJisqEwXOFpQQA0+NlBWqU0lUbFnGgn1w=',
   'js/sheets/calendar.js': 'uoFJZ54dhy7V22NdH/w5VI4gzDRdF1wl3L/dnW9ggJc=',
-  'js/sheets/data.js': '83vAYy95Qfx+ThNQavUy3UQad+0vmem2cBPI+Atvwlc=',
+  'js/sheets/data.js': 'DN6oKdOJMUICWC5QSwWxgY8ykym7IP/jzfczbxnL/Qk=',
   'js/sheets/food.js': 'hZz40XgFFQ/4nnk9Fn54cdEF2JenBZww5k+pyS2/34g=',
-  'js/sheets/index.js': 'nQUkoykWyIMeNq/QCnvZoMqxgPx5gAIZc0yKdyTKFZg=',
+  'js/sheets/index.js': 'YbsQmBFOBD+GrWsgclV1Y48H9n/E/mmd3hpNHZYYR9k=',
   'js/sheets/meal.js': 'z1MfiGeBH2GbmpujSKQn2l4Eli23RwTa4M4zZFJqcq8=',
-  'js/sheets/moves.js': 'rqflRKENVvc/43QCp7B25T8VGTeBzfbtdOSoObOd1aw=',
+  'js/sheets/moves.js': 'iw9Rig/Mfo8l5VPuxsstiZMjBEvFFqZXVQSIaMafqV4=',
   'js/sheets/moveset.js': 'VyaQaIuNy9hXx9XLJCcvDxXRiAHahP7w4px/lpWmFRs=',
   'js/sheets/myfood.js': 'hkBknC2oNuhs9YxATVEmNfy2ljnWhD5b/M+BetHHDg8=',
   'js/sheets/nutrient.js': 'Lzc+rYslgmQacHdSOq3LqPh33aetJEy3bjsCkMO9CDI=',
   'js/sheets/parts.js': 'GAVxIgln+EI4xswOYaqzwAjcyjnsspyNicXYE/ZAJoE=',
-  'js/sheets/photo.js': 'WZkcCJ2FRFIaLrg6XUZ4ybxtX4M/bm0g592rv11OUbc=',
+  'js/sheets/photo.js': 'RtsOA9m5Q9A0mNuYu95TytP23jkQGR40KaDbzQ8VYmM=',
   'js/sheets/pulse.js': 'xKBZ2gVQBmNkMTOW+f1b1D6clszsgOv7S/vDc4PhIwQ=',
   'js/sheets/quick.js': 'sl/DHSoF6BfDSsBxXzCJGe19NpwE4gsQqEBhY6eMtbI=',
   'js/sheets/reading.js': 'zqUw5NSUtu6k/nJ4F0VI5vCGikXOI4ZoAeWKQSmB21Q=',
@@ -140,8 +145,8 @@ const FILES = {
   'js/sheets/settings.js': 'PX3nBBu8Nu7EbuwPDVYgCEamto+JD/82fcefOmdt2Fg=',
   'js/sheets/welcome.js': 'J0agXHX3Med2PkLM90+Y+LGPK/NklWQBV0aeApDyBek=',
   'js/steps.js': 'zXsnq+pRw6JCKEaQo+M6FKnqLYfLB7XAko0EC0yCSlI=',
-  'js/store.js': 'zhBUUuVRm+76zIpR8BAWIEMJTl7wTFR1Q+tsMxZx7LI=',
-  'js/track.js': 'zmhqeQU/FUdvBu5kQB9gpybw8N+Xrj5W6nkrUB1Ji+g=',
+  'js/store.js': 'lEtr57iklcS1VVAhVSEOaYwLCEyoNr7YhMGCBKZx6Og=',
+  'js/track.js': 'ZUEisZC+lEyp6woQHvixokIZdGE3rKfNdz6DG9lTWUg=',
   'js/typed.js': 'bhAQtDDWrG2aOVNhPuwG3XljXzbauamtYLGQc/irLOM=',
   'js/ui.js': 'rt249wKfl2GyzG9MdIw2/QWr9FK62btBW4VKaN528FE=',
   'js/util.js': 'JLQzrj4jUxpkJwove7P74zxpkLyCroUrxzfg2QiSLhg=',
@@ -153,7 +158,7 @@ const FILES = {
   'manifest.webmanifest': 'o/r9oeUZHhBTkrN4dpUxzcP+s1Pt/svGZ3Tw+TSodc8=',
   'scan-worker.js': 'w0ahStmnpz1VpUClV3UZ7VPAbnkMuicitVVLNTwdbsk=',
   'standalone.js': '9Dh7Syi0YhwzSHnuf/BSd5L9u5X2qg7qTduT5lBl8Zo=',
-  'vision-worker.js': 'xxCd8PqR8VKD5i/jUiHk8XhoPh9I5bchlmaLxkXenQE=',
+  'vision-worker.js': 'IbE/MmPC4wzcgnDl9Ec5NNORE4eWqgEE9OB4PU1uwGs=',
   'vision/ort.mjs': 'JEqN+ooY2jnw9UXFrA/EKx4l2narhS3Ig5d7D7M6dII='
 };
 const LATER = {

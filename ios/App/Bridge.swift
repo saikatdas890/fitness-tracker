@@ -26,7 +26,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     // MARK: from the page
 
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
-        guard message.frameInfo.isMainFrame, let body = message.body as? [String: Any], let what = body["k"] as? String else { return (nil, "unknown") }
+        let from = message.frameInfo   // only this app's own page gets an answer
+        guard from.isMainFrame, from.securityOrigin.protocol == Files.scheme, let body = message.body as? [String: Any], let what = body["k"] as? String else { return (nil, "unknown") }
         do { return (try await answer(what, body["data"] as? [String: Any] ?? [:]), nil) } catch { return (nil, error.localizedDescription) }
     }
 
@@ -47,7 +48,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "taken": Store.taken(data["file"] as? String ?? ""); return true
 
         case "keep":   // what recordings that start by themselves need to know
-            for key in ["kg", "unit"] { if let value = data[key] { UserDefaults.standard.set(value, forKey: key) } }; return true
+            if let kg = data["kg"] as? Double, kg >= 20, kg <= 400 { UserDefaults.standard.set(kg, forKey: "kg") }
+            if let unit = data["unit"] as? String, ["km", "mi"].contains(unit) { UserDefaults.standard.set(unit, forKey: "unit") }
+            return true
         case "can": return can
         case "auto": AutoRecorder.shared.turn(data["on"] as? Bool ?? false, least: data["least"] as? Double); return can
         case "health": try await Health.shared.turn(data["on"] as? Bool ?? false); return can
@@ -63,6 +66,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "backups":
             guard let file = Store.backups().first, let text = try? String(contentsOf: file, encoding: .utf8) else { return NSNull() }
             return text
+        case "forget":   // the person deletes everything, so nothing may go on by itself either
+            recorder.drop(); AutoRecorder.shared.turn(false, least: nil); try await Health.shared.turn(false); Strap.shared.use(nil, name: nil); try Store.forget(); return can
         case "note": note("page: \(data["text"] as? String ?? "")"); return true
         default: throw Trouble("This version of the app can’t do that.")
         }

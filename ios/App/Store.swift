@@ -31,8 +31,9 @@ enum Store {
             return item
         }
     }
+    /// Only names that put() makes: an empty one, or "..", would delete the folder with every recording in it
     static func taken(_ name: String) {
-        guard !name.contains("/") else { return }
+        guard name.range(of: "^[0-9]+-[0-9]{4}\\.json$", options: .regularExpression) != nil else { return }
         try? FileManager.default.removeItem(at: waiting.appendingPathComponent(name))
     }
 
@@ -62,13 +63,23 @@ enum Store {
         let folder = documents.appendingPathComponent("Backups", isDirectory: true), day = DateFormatter()
         day.dateFormat = "yyyy-MM-dd"; day.locale = Locale(identifier: "en_US_POSIX")
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        do { try Data(text.utf8).write(to: folder.appendingPathComponent("fitness-tracker-backup-\(day.string(from: Date())).json"), options: .atomic) } catch { return note("backup: \(error)") }
+        /* it holds everything, so it can only be read while the phone is unlocked */
+        do { try Data(text.utf8).write(to: folder.appendingPathComponent("fitness-tracker-backup-\(day.string(from: Date())).json"), options: [.atomic, .completeFileProtection]) } catch { return note("backup: \(error)") }
         for old in backups().dropFirst(5) { try? FileManager.default.removeItem(at: old) }
     }
     /// newest first
     static func backups() -> [URL] {
         let folder = documents.appendingPathComponent("Backups", isDirectory: true)
         return ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []).filter { $0.pathExtension == "json" }.sorted { $0.lastPathComponent > $1.lastPathComponent }
+    }
+
+    // MARK: delete everything
+
+    /// Recordings that nobody has taken yet, the one in progress, the backups and the settings. The screens delete their own records
+    static func forget() throws {
+        clearEvents()
+        for folder in [waiting, documents.appendingPathComponent("Backups", isDirectory: true)] where FileManager.default.fileExists(atPath: folder.path) { try FileManager.default.removeItem(at: folder) }
+        for key in ["kg", "unit", "auto", "least", "looked", "rest", "health", "seen", "synced", "strap", "strapName"] { UserDefaults.standard.removeObject(forKey: key) }
     }
 }
 

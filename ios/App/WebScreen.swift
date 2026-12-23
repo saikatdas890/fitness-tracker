@@ -37,12 +37,12 @@ struct WebScreen: UIViewRepresentable {
     func makeCoordinator() -> Guide { Guide() }
 }
 
-/// Keeps the web view on its own pages, and hands links to the browser
+/// Keeps the web view on its own pages, and hands links to the browser once someone taps them
 final class Guide: NSObject, WKNavigationDelegate, WKUIDelegate {
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
         guard let url = action.request.url else { return .cancel }
-        if url.scheme == Files.scheme || url.scheme == "about" || url.scheme == "blob" { return .allow }
-        if ["https", "mailto"].contains(url.scheme) { _ = await UIApplication.shared.open(url) }
+        if url.scheme == Files.scheme { return .allow }
+        if action.navigationType == .linkActivated, ["https", "mailto"].contains(url.scheme) { _ = await UIApplication.shared.open(url) }
         return .cancel
     }
     /// links that ask for a new window

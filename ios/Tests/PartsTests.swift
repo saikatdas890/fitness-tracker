@@ -77,7 +77,17 @@ final class PartsTests: XCTestCase {
         for item in Store.inbox() { Store.taken(item["file"] as? String ?? "") }
         XCTAssertTrue(Store.put(["run": ["m": 1000], "track": NSNull()])); XCTAssertFalse(Store.put(["bad": day]))
         let one = try XCTUnwrap(Store.inbox().first); XCTAssertEqual((one["run"] as? [String: Any])?["m"] as? Int, 1000)
+        for name in ["", ".", "..", "../Inbox", "a.json", "1-0001.json/.."] { Store.taken(name); XCTAssertEqual(Store.inbox().count, 1, "“\(name)” is no recording") }
         Store.taken(try XCTUnwrap(one["file"] as? String)); XCTAssertTrue(Store.inbox().isEmpty)
+    }
+    @MainActor func testDeletingEverythingLeavesNothing() throws {
+        let keep = UserDefaults.standard, folder = Store.documents.appendingPathComponent("Backups", isDirectory: true)
+        XCTAssertTrue(Store.put(["run": ["m": 1000], "track": NSNull()])); Store.add(["o", ["type": "run"]]); Store.backUp("{}"); keep.set([12.9, 77.5, 900.0], forKey: "rest"); keep.set(true, forKey: "health"); keep.set(82.0, forKey: "kg")
+        XCTAssertFalse(Store.backups().isEmpty)
+        try Store.forget()
+        XCTAssertTrue(Store.inbox().isEmpty); XCTAssertTrue(Store.events().isEmpty); XCTAssertTrue(Store.backups().isEmpty); XCTAssertFalse(FileManager.default.fileExists(atPath: folder.path))
+        for key in ["rest", "health", "kg", "auto"] { XCTAssertNil(keep.object(forKey: key), key) }
+        XCTAssertTrue(Store.put(["run": ["m": 5]]), "and it can go on from there"); try Store.forget()
     }
     func testTheRecordingInProgressSurvives() {
         Store.clearEvents(); Store.add(["o", ["type": "run"]]); Store.add(["b", 1.0]); Store.add(["f", 2.0, 12.9, 77.5, 5, NSNull(), 1, 3.0])
