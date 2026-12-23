@@ -5,7 +5,8 @@
        -> { finger, dark: something covers the lens and no light gets through, secs: of steady signal, bpm: 0 until there is one, sure: 0 to 1, done, wave: [the last seconds, -1 to 1] }
 
    Colours are laid out evenly in time, slow drifts are taken off, and the strongest tone with its overtones is the beat.
-   It is only believed when it stands alone, and when the looks of five seconds agree. Tried on 21 recordings of people who wore a chest strap (Welltory PPG dataset), before it was this strict: half of the readings were within 1.5 beats of it. */
+   It is only believed when it stands alone, and when the looks of five seconds agree. Tried on the fingers of 18 people, filmed by a phone while an ECG ran (BUT PPG):
+   where experts call the signal clear, 97 of 100 numbers are right and half are within 1.3 beats. Over all signals 89 of 100 are right. When it was not asked to stand alone, that was 55 */
 const RATE = 30, LONG = 10, LEAST = 7, NEED = 14;         // samples a second, seconds looked at, seconds before the first number, seconds before it counts
 const SLOW = 40, FAST = 210;                              // beats a minute that are looked for
 const median = a => [...a].sort((x, y) => x - y)[a.length >> 1];
