@@ -20,6 +20,8 @@ png('icon-180.png', 180, tile(0), '-b', '#1b1c1e');          // iPhones cut the 
 png('icon-maskable-512.png', 512, svg(`${DARK}<rect width="512" height="512" fill="url(#g)"/>${smaller(MARK, .92)}`));   // Android cuts this into its own shape
 png('icon-mono-512.png', 512, svg(smaller(MARK, .92)));      // only the shape counts: Android fills it with the theme's colour
 
+execFileSync('rsvg-convert', ['-w', 1024, '-h', 1024, '-b', '#1b1c1e', '-o', 'ios/App/Assets.xcassets/AppIcon.appiconset/icon-1024.png'], { input: tile(0) });
+
 /* what the home screen icon offers on a long press */
 const glyph = (name, weight) => svg(`<circle cx="256" cy="256" r="256" fill="#f2f2f7"/><path transform="translate(120 120) scale(1.0625)" fill="#19873c" d="${ICONS[name][weight]}"/>`);
 for (const [name, icon, weight] of [['run', 'person-simple-run', 1], ['walk', 'person-simple-walk', 1], ['add', 'plus', 2], ['water', 'drop', 1]]) png(`icon-${name}-192.png`, 192, glyph(icon, weight));

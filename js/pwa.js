@@ -3,6 +3,7 @@ import { S, emit } from './store.js';
 import { toast } from './notify.js';
 import { alertBox, sheetOpen } from './sheet.js';
 import { keepData } from './files.js';
+import { phone } from './phone.js';
 
 const HOUR = 36e5;
 
@@ -14,7 +15,7 @@ addEventListener('appinstalled', () => { prompt = null; keepData(); emit(); }); 
 const iPhone = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);   // iPads say they are Macs
 export const installed = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 /* whether to show an install button: false when already installed, inside the iPhone app, or in a browser that can't */
-export const canInstall = () => !installed() && (!!prompt || iPhone());
+export const canInstall = () => !phone && !installed() && (!!prompt || iPhone());
 /* resolves to true if the person installed it */
 export async function install() {
   if (prompt) { const p = prompt; prompt = null; await p.prompt(); const { outcome } = await p.userChoice; emit(); return outcome === 'accepted'; }

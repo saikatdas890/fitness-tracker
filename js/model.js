@@ -15,7 +15,7 @@
    track  every point of a run: see pack() in track.js. Kept apart, and read when the run is opened
    prof   { sex, age, wt, ht, act, goal, kcal, diet, goalWt, water: ml a day, glass: ml, fav: [codes], theme, accent, seen: version of the last welcome,
             unit: 'mi', week: metres to cover in a week, hrMax, kind: the last thing recorded; on or off: say (speak while recording), still (pause when standing),
-            burn (add activity to the day's calories), map, auto (record walks and runs by themselves, iPhone app), least: minutes such a recording must last } */
+            burn (add activity to the day's calories), map, arm (start once the person moves), auto (record walks and runs by themselves, iPhone app), least: minutes such a recording must last } */
 import { num, isDate, iso } from './util.js';
 import { K, SLOTS } from './nutrition.js';
 import { EFFORTS } from './track.js';
@@ -90,7 +90,7 @@ export function cleanProf(b) {
   if (b.hrMax > 0) o.hrMax = Math.round(num(b.hrMax, 120, 230));
   if (b.least > 0) o.least = Math.round(num(b.least, 1, 120));
   if (['run', 'walk'].includes(b.kind)) o.kind = b.kind;
-  for (const k of ['say', 'still', 'burn', 'map', 'auto']) if (b[k] != null) o[k] = b[k] ? 1 : 0;
+  for (const k of ['say', 'still', 'burn', 'map', 'auto', 'arm']) if (b[k] != null) o[k] = b[k] ? 1 : 0;
   return o;
 }
 export const CLEAN = { meals: cleanMeal, days: cleanDay, foods: cleanFood, combos: cleanCombo, runs: cleanRun };

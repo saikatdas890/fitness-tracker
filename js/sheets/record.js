@@ -13,7 +13,7 @@ import { RangeRow } from './settings.js';
 import { openRun } from './index.js';
 
 const isPhone = () => /iPhone|iPad|iPod|Android/.test(navigator.userAgent);
-const DENIED = phone ? 'Location is off for this app. Turn it on in Settings, under Privacy & Security, Location Services, Fitness Tracker.'
+const DENIED = phone ? 'Location is off for this app. Turn it on in Settings, under Privacy & Security, Location Services, Fit Tracker.'
   : /iPhone|iPad/.test(navigator.userAgent) ? 'Location is off. Turn it on in Settings, under Privacy & Security, Location Services, Safari Websites. Then close this and open it again.' : 'Location is off for this site. Allow it in your browser’s site settings, then close this and open it again.';
 
 /* how well the phone knows where it is */
@@ -57,7 +57,7 @@ function Going({ l }) {
 }
 
 export function RecordSheet({ kind, close }) {
-  useStore(); const l = useLive(), [locked, setLocked] = useState(false), [auto, setAuto] = useState(false), busy = useRef(false), st = l.st, on = l.phase === 'on' && st, held = on && (st.mode === 'pause' || st.mode === 'auto');
+  useStore(); const l = useLive(), [locked, setLocked] = useState(false), auto = !!S.prof.arm, setAuto = arm => saveProf({ arm }), busy = useRef(false), st = l.st, on = l.phase === 'on' && st, held = on && (st.mode === 'pause' || st.mode === 'auto');
   useEffect(() => { if (live.phase === 'off') { live.goal = goalKind === 'm' ? { m: goalFar } : goalKind === 's' ? { s: goalTime } : null; ready(kind || lastKind()); } return () => { if (live.phase === 'ready') drop(); }; }, []);
   const once = job => async () => { if (busy.current) return; busy.current = true; try { await job(); } finally { busy.current = false; } };
   const done = once(async () => { const run = await finish(); close(); if (run) openRun({ run, fresh: true }); });

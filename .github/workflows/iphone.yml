@@ -1,0 +1,19 @@
+# Builds the iPhone app and records a run with it in the simulator. Start it by hand under Actions.
+name: iPhone app
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: xcodebuild build-for-testing -project ios/FitnessTracker.xcodeproj -scheme FitnessTracker -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -derivedDataPath build CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- | tail -60
+      - name: Test
+        run: sh ios/test.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: pictures, path: out }

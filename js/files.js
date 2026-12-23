@@ -3,6 +3,7 @@ import { KINDS, CLEAN, idOf, goodId, cleanProf, cleanTrack } from './model.js';
 import { K } from './nutrition.js';
 import { itemSource } from './foods.js';
 import { today, iso, nice, plural } from './util.js';
+import { phone } from './phone.js';
 
 const APP = 'fitness-tracker', FORMAT = 3, OLDER = { 'calorie-tracker': 2 };   // OLDER: apps whose backups can be read too, with their newest format
 
@@ -77,7 +78,10 @@ export function runsCsv(runs) {
 /* ---------- in the browser ---------- */
 /* Offers a file to the person. Resolves to false if they said no; throws an Error with a message to show if it can't be saved.
    The type matters: Android would add .csv to a backup's name, and then not offer it when it is time to restore. */
+/* the iPhone app shows its share sheet, from which a file can be saved, sent or printed */
+const hand = async ({ name, data, type }) => { const bytes = new Uint8Array(await new Blob([data]).arrayBuffer()); let s = ''; for (let i = 0; i < bytes.length; i += 32768) s += String.fromCharCode(...bytes.subarray(i, i + 32768)); return phone.ask('share', { name, type, data: btoa(s) }); };
 export async function saveFile({ name, data, type = 'text/plain' }) {
+  if (phone) return hand({ name, data, type });
   const file = new Blob([data], { type }), a = document.createElement('a'), url = URL.createObjectURL(file);
   a.href = url; a.download = name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);   // slow phones may still be reading it
@@ -86,7 +90,7 @@ export async function saveFile({ name, data, type = 'text/plain' }) {
 
 /* The phone's share sheet, or a download where there is none */
 export async function shareFile({ name, data, type }) {
-  const file = new File([data], name, { type }); if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return true; } return saveFile({ name, data, type });
+  if (phone) return hand({ name, data, type }); const file = new File([data], name, { type }); if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); return true; } return saveFile({ name, data, type });
 }
 
 /* Asks the browser not to clear this site's data when space runs low. Resolves to its answer, or null if it can't be asked. */

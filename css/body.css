@@ -68,11 +68,13 @@
 .cal-p::-webkit-scrollbar { display: none; }
 .cal-p > section { flex: 0 0 100%; min-height: 312px; scroll-snap-align: start; scroll-snap-stop: always; }   /* room for six weeks, so the sheet keeps its height */
 .cal-p ol { display: grid; grid-template-columns: repeat(7, 1fr); }
-.cal-p button { width: 100%; height: 52px; display: grid; justify-items: center; align-content: start; gap: 4px; padding-top: 3px; border-radius: var(--r2); }
+.cal-p button { position: relative; width: 100%; height: 52px; display: grid; justify-items: center; align-content: start; gap: 4px; padding-top: 3px; border-radius: var(--r2); }
 .cal-p b { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 1.125rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .cal-p .now b { color: var(--link); font-weight: 700; }
 .cal-p [aria-pressed=true] b { background: var(--ink); color: var(--card); font-weight: 600; }
 .cal-p button:disabled b { color: var(--ink3); }
+/* a day with a run or a walk, in the calendar */
+.cal-p .ran { position: absolute; top: 4px; left: calc(50% + 12px); width: 7px; height: 7px; border-radius: 50%; background: var(--tint); box-shadow: 0 0 0 2px var(--card); }
 @media (hover: hover) { .cal-p button:enabled:not([aria-pressed=true]):hover b { background: var(--fill); } }
 
 /* ---------- your data ---------- */

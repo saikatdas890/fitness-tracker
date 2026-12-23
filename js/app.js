@@ -1,6 +1,6 @@
 /* Start here: loads the food table and saved data, then draws the current tab. */
 import { html, render, useEffect, useErrorBoundary, useLayoutEffect, useRef } from './vendor/preact.js';
-import { S, start, useStore, setTab, goTo, emit, retry, leaveDemo, openSlot } from './store.js';
+import { S, start, useStore, setTab, goTo, emit, retry, leaveDemo, openSlot, lastWeight, everything } from './store.js';
 import { loadFoods } from './foods.js';
 import { today, calm, plural } from './util.js';
 import { nowSlot } from './nutrition.js';
@@ -13,6 +13,7 @@ import { KIND, count, far, clock } from './move.js';
 import { unit, lastKind } from './activity.js';
 import { toast } from './notify.js';
 import { phone } from './phone.js';
+import { packBackup } from './files.js';
 import { Today } from './views/today.js';
 import { Activity } from './views/activity.js';
 import { Trends } from './views/trends.js';
@@ -62,9 +63,10 @@ function App() {
   const { theme = '', accent = '' } = S.prof;
   useLayoutEffect(() => {
     if (!S.ready) return; const r = document.documentElement.dataset; theme ? r.look = theme : delete r.look; accent ? r.accent = accent : delete r.accent;
-    try { localStorage.setItem('ft-look', JSON.stringify([theme, accent])); } catch {}
+    try { localStorage.setItem('ft-look', JSON.stringify([theme, accent])); } catch {} phone?.ask('look', { theme });
     document.querySelectorAll('meta[name=theme-color]').forEach(m => { m.content = theme === 'dark' || (!theme && m.media.includes('dark')) ? '#000000' : '#f2f2f7'; });
   }, [S.ready, theme, accent]);
+  const kg = lastWeight() || 70, unit = S.prof.unit || 'km'; useEffect(() => { if (S.ready) phone?.ask('keep', { kg, unit }); }, [S.ready, kg, unit]);   // for recordings that start by themselves
   useLayoutEffect(() => { if (first.current) { first.current = false; return; } scrollTo(0, spot[S.tab] || 0); }, [S.tab]);
   useEffect(() => { document.title = S.tab === 'today' ? 'Fitness Tracker' : `${TABS.find(t => t[0] === S.tab)[1]} – Fitness Tracker`; }, [S.tab]);
   if (error) return html`<main class="page"><div class="empty"><h1 class="t-2">Something went wrong</h1><p class="dim">What you saved is safe. Reload to carry on.</p><button type="button" class="btn go" onClick=${() => location.reload()}>Reload</button></div></main>`;
@@ -85,6 +87,11 @@ startPwa();
 await Promise.all([foods(), start()]);
 /* a recording that was cut off goes first; in the iPhone app, so does what the phone recorded by itself */
 const going = await recover().catch(e => { console.error(e); });
-if (phone) { const bring = async () => { const l = await collect().catch(e => { console.error(e); return []; }); if (l.length) toast(`${count(l)} added`, l.length === 1 ? 'Open' : undefined, () => openRun({ run: l[0] })); }; phone.on('inbox', bring); if (!going) bring(); }
+if (phone) { const bring = async () => { const l = await collect().catch(e => { console.error(e); return []; }); if (l.length) toast(`${count(l)} added`, l.length === 1 ? 'Open' : undefined, () => openRun({ run: l[0] })); }; phone.on('inbox', bring); if (!going) bring(); phone.ask('sync'); }
 if (going) openRecord(); else if (!route() && !S.prof.seen) openWelcome({ brought: S.brought });
 (window.requestIdleCallback || setTimeout)(() => warmUp());
+/* The iPhone app puts a copy of everything in the Files app once a day, in case iOS ever clears what a web view keeps */
+if (phone) {
+  const COPY = 'ft-copy', copy = async () => { if (document.hidden || S.demo || !(S.meals.size + S.runs.size + S.days.size) || localStorage.getItem(COPY) === today()) return; await phone.ask('backup', { text: packBackup(await everything()) }); localStorage.setItem(COPY, today()); };
+  setInterval(() => copy().catch(console.error), 60000);
+}

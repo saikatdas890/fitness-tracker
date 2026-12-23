@@ -2,7 +2,7 @@
 import { html, useEffect, useState } from '../vendor/preact.js';
 import { S, useStore, saveProf, burns } from '../store.js';
 import { Section, Row, SelectRow, SwitchRow } from '../ui.js';
-import { Sheet, Done, alertBox } from '../sheet.js';
+import { Sheet, Done, alertBox, choose } from '../sheet.js';
 import { UNITS } from '../track.js';
 import { maxHr } from '../move.js';
 import { phone } from '../phone.js';
@@ -11,15 +11,20 @@ import { RangeRow } from './settings.js';
 
 /* what only the iPhone app can do */
 function Phone() {
-  const p = S.prof, [can, setCan] = useState(null), ask = (what, data) => phone.ask(what, data).then(setCan, e => alertBox({ title: 'That didn’t work', message: String(e.message || e) }));
+  const p = S.prof, [can, setCan] = useState(null), [looking, setLooking] = useState(false), sorry = e => alertBox({ title: 'That didn’t work', message: String(e.message || e) }), ask = (what, data) => phone.ask(what, data).then(setCan, sorry);
+  const strap = async () => {
+    if (looking) return; setLooking(true); const found = await phone.ask('scan').catch(e => { sorry(e); return null; }); setLooking(false); if (!found) return;
+    if (!found.length) return alertBox({ title: 'Nothing found', message: 'Put the strap or band on, so that it is awake. A watch has to be set to share its heart rate over Bluetooth.' });
+    const i = await choose({ title: 'Heart rate strap', options: found.map((f, i) => ({ label: f.name, value: i + 1 })) }); if (i) ask('strap', found[i - 1]);
+  };
   useEffect(() => { ask('can'); return phone.on('can', setCan); }, []); if (!can) return null;
   return html`<${Section} foot="Once you have walked or run for this long, it is recorded without opening the app. That needs location access set to “Always”, and uses a little more battery.">
       <div class="list"><${SwitchRow} label="Record by itself" checked=${!!p.auto} onChange=${async on => { await saveProf({ auto: on }); ask('auto', { on, least: p.least || 10 }); }} />
-        ${!!p.auto && html`<${SelectRow} label="From" value=${p.least || 10} options=${[[5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes'], [20, '20 minutes'], [30, '30 minutes']]} onChange=${async n => { await saveProf({ least: +n }); ask('auto', { on: true, least: +n }); }} />`}</div>
+        ${!!p.auto && html`<${SelectRow} label="At least" value=${p.least || 10} options=${[[5, '5 minutes'], [10, '10 minutes'], [15, '15 minutes'], [20, '20 minutes'], [30, '30 minutes']]} onChange=${async n => { await saveProf({ least: +n }); ask('auto', { on: true, least: +n }); }} />`}</div>
       ${!!p.auto && can.location !== 'always' && html`<div class="list after"><${Row} class="tint" title="Allow location always" sub="Now it only works while the app is open" onClick=${() => ask('settings')} /></div>`}</${Section}>
     <${Section} foot="Brings in runs, walks, steps and heart rate from your watch and other apps, and saves what you record here to Apple Health."><div class="list"><${SwitchRow} label="Apple Health" checked=${!!can.health} onChange=${on => ask('health', { on })} /></div></${Section}>
-    <${Section} foot="Any strap or band with Bluetooth heart rate works. It connects by itself when you record."><div class="list"><${Row} title="Heart rate strap" val=${can.strap || 'None'} chev=${!can.strap} class=${can.strap ? '' : 'tint'} onClick=${can.strap ? undefined : () => ask('strap')} />
-      ${can.strap && html`<${Row} class="bad" title="Forget it" onClick=${() => ask('unstrap')} />`}</div></${Section}>`;
+    <${Section} foot="Any strap or band with Bluetooth heart rate works. It connects by itself when you record."><div class="list"><${Row} title="Heart rate strap" val=${looking ? 'Looking…' : can.strap || 'None'} chev=${!can.strap} onClick=${can.strap ? undefined : strap} />
+      ${can.strap && html`<${Row} class="bad" title="Forget it" onClick=${() => ask('strap', {})} />`}</div></${Section}>`;
 }
 
 export function MoveSettingsSheet() {

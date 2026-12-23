@@ -67,6 +67,8 @@ body {
 button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
 button { background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }
+button, label, nav, summary, .bar, .title, .sheet-bar, .stats, .chart, .strip { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }   /* a slow tap presses, and doesn't select the words on a button */
+input, textarea { user-select: text; -webkit-user-select: text; }
 a { color: var(--link); text-decoration: none; }
 ul, ol { list-style: none; padding: 0; }
 img, svg { display: block; }

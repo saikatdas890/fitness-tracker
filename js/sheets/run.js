@@ -12,7 +12,7 @@ import { Figure, Trace } from '../charts.js';
 import { DateRow } from './parts.js';
 import { RangeRow } from './settings.js';
 import { saveFile, shareFile } from '../files.js';
-import { openEditRun, openMap } from './index.js';
+import { openEditRun, openMap, openPulse } from './index.js';
 
 /* ---------- the map ---------- */
 const isDark = () => getComputedStyle(document.documentElement).colorScheme === 'dark' || (S.prof.theme !== 'light' && document.documentElement.dataset.look !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
@@ -73,6 +73,7 @@ export function RunSheet({ run: first, fresh, close }) {
     ${hasMap && html`<button type="button" class="map-card" aria-label="Open the map" disabled=${!rows?.length} onClick=${() => openMap({ run, rows })}><${MapBox} run=${run} rows=${rows} still /></button>`}
     <div class="run-head"><h3 class="t-1">${titleOf(run)}</h3><p class="t-sub dim">${shortDay(run.d)}, ${timeOf(run.t)}. ${how}</p></div>
     <${Stats} class="card" list=${statsOf(run)} />
+    ${!run.hr && Date.now() - run.t - run.total * 1000 < 9e5 && Date.now() > run.t && html`<div class="list after c-heart"><${Row} glyph="heartbeat" title="Check your heart rate now" sub="With a fingertip on the camera" chev onClick=${() => openPulse({ measure: true, how: 'after' })} /></div>`}
     ${held.length > 0 && html`<p class="held"><${Icon} name="trophy" w="fill" size=${18} /><span>${held.map((n, i) => i ? n.replace(/^[A-Z]/, c => c.toLowerCase()) : /^\d/.test(n) ? `Your fastest ${n}` : `Your ${n.toLowerCase()}`).join(', ')} so far</span></p>`}
     ${run.total > run.s + 60 && html`<p class="sec-f">${spell(run.total)} from start to finish, ${spell(run.total - run.s)} of it standing still.</p>`}
     ${run.lost > 30 && html`<p class="sec-f">There was no position for ${spell(run.lost)}. The straight line was counted there, so the real distance may be longer.</p>`}

@@ -1,12 +1,13 @@
 /* Activity: how the week goes, a run or a walk to start, heart rate and steps, and what was done before. */
 import { html, useState } from '../vendor/preact.js';
-import { S, useStore, runs, pulses, restOf, enterDemo } from '../store.js';
+import { S, useStore, runs, pulses, restOf, enterDemo, saveProf } from '../store.js';
 import { Page, IconBtn, Section, Row, Ring, Icon } from '../ui.js';
 import { today, daysBack, nice, fmt, clamp, dayName } from '../util.js';
 import { choose } from '../sheet.js';
 import { KIND, about, clock, count, spell, weekOf, total, bests, dayOf } from '../move.js';
 import { unit, RunRow, shortDay } from '../activity.js';
 import { demoData } from '../demo.js';
+import { phone } from '../phone.js';
 import { Figure, Bars, Spark, dayTicks } from '../charts.js';
 import { spanName } from '../insights.js';
 import { openRecord, openRun, openEditRun, openHistory, openPulse, openMoveSettings, pickFiles } from '../sheets/index.js';
@@ -34,6 +35,13 @@ function Steps() {
     <span class="minis" role="img" aria-label=${`Last seven days: ${last.map(n => fmt(n, 0)).join(', ')}`}>${last.map((n, i) => html`<i key=${i} class=${i === 6 && 'now'} style=${`height:${clamp(n / most * 100, 4, 100)}%`}></i>`)}</span></div>`;
 }
 
+/* the iPhone app can record without being asked to each time, which someone has to want first */
+function Offer() {
+  if (!phone || S.prof.auto != null) return null; const on = async yes => { await saveProf({ auto: yes }); if (yes) phone.ask('auto', { on: true, least: S.prof.least || 10 }); };
+  return html`<section class="card pad ask-once"><${Icon} name="sneaker-move" w="fill" size=${30} /><h2 class="t-head">Record by itself?</h2><p class="t-sub dim">Walks and runs from 10 minutes are recorded even when you forget to start them. For that, allow your location “Always”.</p>
+    <div class="acts"><button type="button" class="btn small go" onClick=${() => on(true)}>Turn on</button><button type="button" class="btn small" onClick=${() => on(false)}>Not now</button></div></section>`;
+}
+
 function Bests() {
   const { fast, longest } = bests(runs()), u = unit(), rows = [longest.run && ['Longest run', `${about(longest.run.m, u)} ${u}`, longest.run], ...fast.map(x => [`Fastest ${x.name}`, clock(x.s), x.run]), longest.walk && ['Longest walk', `${about(longest.walk.m, u)} ${u}`, longest.walk]].filter(Boolean);
   return rows.length ? html`<${Section} title="Bests"><div class="list">${rows.map(([name, val, run]) => html`<${Row} key=${name} title=${name} sub=${shortDay(run.d)} val=${html`<b>${val}</b>`} chev onClick=${() => openRun({ run })} />`)}</div></${Section}>` : null;
@@ -44,11 +52,11 @@ const more = async () => { const c = await choose({ title: 'Activity', options: 
 export function Activity() {
   useStore();
   const list = runs(), days = weekOf(today()), sub = spanName(days[0], days[6]), end = html`<${IconBtn} icon="dots-three" size=${22} label="More" onClick=${more} />`, tiles = html`<div class="two tiles"><${Heart} /><${Steps} /></div>`;
-  if (!list.length) return html`<${Page} title="Activity" sub=${sub} end=${end}><${Start} />${tiles}
+  if (!list.length) return html`<${Page} title="Activity" sub=${sub} end=${end}><${Start} /><${Offer} />${tiles}
     <div class="card empty first-run"><svg width="150" height="84" viewBox="0 0 150 84" aria-hidden="true"><path d="M8 70c22 6 26-30 44-28s14 26 34 20 8-46 30-50 26 20 26 34" /><circle cx="8" cy="70" r="5" /><circle cx="142" cy="46" r="5" /></svg>
       <h2 class="t-3">Nothing recorded yet</h2><p class="dim">Start a run or a walk, and its route, pace and calories show up here. You can also bring in files from Strava, Garmin and others.</p>
       <button type="button" class="btn" onClick=${pickFiles}>Import files</button><button type="button" class="text-btn" onClick=${() => enterDemo(demoData(91))}>See an example</button></div></${Page}>`;
-  return html`<${Page} title="Activity" sub=${sub} end=${end}><div class="cols"><div><${Week} /><${Start} />${tiles}</div><div>
+  return html`<${Page} title="Activity" sub=${sub} end=${end}><div class="cols"><div><${Week} /><${Start} /><${Offer} />${tiles}</div><div>
       <${Section} title="Recent" end=${list.length > 6 && html`<button type="button" class="text-btn" onClick=${() => openHistory()}>Show all</button>`}><div class="list photos">${list.slice(0, 6).map(r => html`<${RunRow} key=${r.id} run=${r} />`)}</div></${Section}>
       <${Bests} /></div></div></${Page}>`;
 }

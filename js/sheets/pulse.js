@@ -37,7 +37,7 @@ function Measure({ onDone, onStop }) {
   }, []);
   if (trouble) return html`<div class="state"><p class="t-3">${trouble}</p><button type="button" class="btn small" onClick=${onStop}>Close</button></div>`;
   const on = now?.finger, part = on ? Math.min(1, now.secs / 15) : 0, wave = now?.wave || [];
-  return html`<div class="state pulse c-heart"><video ref=${video} class="lens" playsinline muted></video>
+  return html`<div class="state pulse c-heart"><video ref=${video} class="pulse-eye" playsinline muted></video>
     <div class="beat"><${Ring} value=${part} of=${1} size=${210} width=${10} good /><div>${on && now.bpm ? html`<b class="num">${now.bpm}</b><span>bpm</span>` : html`<${Icon} name="heartbeat" w="fill" size=${54} />`}</div></div>
     <svg class="wave" viewBox="0 0 300 60" preserveAspectRatio="none" aria-hidden="true">${on && wave.length > 1 && html`<path d=${wave.map((v, i) => `${i ? 'L' : 'M'}${(i / (wave.length - 1) * 300).toFixed(1)} ${(30 + v * 26).toFixed(1)}`).join('')} />`}</svg>
     <p class="t-3" role="status">${!on ? 'Cover the back camera with a fingertip' : now.secs > 24 ? 'Press a little more lightly' : 'Hold still'}</p>

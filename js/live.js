@@ -9,12 +9,13 @@
    In a browser this page listens to the phone's position itself, which only works while it is on screen: the screen is kept on, and every few seconds
    what was seen is put on disk, so a recording survives a closed browser. In the iPhone app the phone records, see phone.js, and this only shows it. */
 import { useEffect, useState } from './vendor/preact.js';
-import { S, saveRun, saveProf, lastWeight, log, twin } from './store.js';
+import { S, saveRun, saveProf, patchDay, trackOf, lastWeight, log, twin } from './store.js';
 import { recorder, sketch } from './track.js';
 import { stepCounter } from './steps.js';
 import { phone } from './phone.js';
 import { toast } from './notify.js';
 import { timeOf, spell } from './move.js';
+import { fromHealth, fromSteps, withBeats } from './health.js';
 
 export const live = { phase: 'off', kind: 'run', indoor: false, goal: null, fix: null, trouble: '', st: null, away: 0, awake: null, strap: '' };   // away: seconds the page was out of sight; awake: whether the screen stays on
 const watchers = new Set(), tell = () => { for (const f of [...watchers]) f(); };
@@ -22,7 +23,7 @@ export function useLive() { const [, turn] = useState(0); useEffect(() => { cons
 export const busy = () => live.phase === 'on' || live.phase === 'wait';
 
 const IDLE = 15 * 60, MOVES = { run: 1.2, walk: .7 };   // seconds of standing after which a recording ends by itself; m/s that count as setting off
-const speaks = () => S.prof.say !== 0, options = () => ({ type: live.kind, kg: lastWeight() || 70, unit: S.prof.unit || 'km', autoPause: S.prof.still !== 0, goal: live.goal, indoor: live.indoor });
+const speaks = () => S.prof.say !== 0, options = () => ({ type: live.kind, kg: lastWeight() || 70, unit: S.prof.unit || 'km', autoPause: S.prof.still !== 0, goal: live.goal, indoor: live.indoor, say: speaks() });
 
 /* ---------- in the browser ---------- */
 let engine = null, line = '', drawn = 0, fresh = [], saved = 0, watch = 0, timer = 0, screen_ = null, hidden = 0, free = null, wake = [], counter = null, shaken = 0;
@@ -117,24 +118,39 @@ async function keep(o, more, quiet) {
 }
 
 /* ---------- in the iPhone app ---------- */
-const took = s => { Object.assign(live, s); tell(); };
-/* What the phone has recorded since this page last looked, also by itself, and what other apps left in Apple Health */
-export async function collect() {
-  if (!phone) return []; const out = [];
-  for (const { file, run, track } of await phone.ask('inbox')) { const rec = twin(run) ? true : await saveRun(run, track); if (rec) { await phone.ask('taken', { file }); if (rec.id) out.push(rec); } } return out;
+/* what is chosen before the start is only known here */
+const took = ({ kind, indoor, goal, ...s }) => { Object.assign(live, s, s.phase === 'on' || s.phase === 'wait' ? { kind, indoor, goal } : {}); tell(); };
+/* What the phone has recorded since this page last looked, also by itself, and what other apps left in Apple Health. Resolves to the runs that are new */
+let line_ = Promise.resolve([]);
+export const collect = () => phone ? line_ = line_.catch(() => {}).then(bring) : Promise.resolve([]);   // one after another, or a run could be saved twice
+async function bring() {
+  const out = [];
+  for (let some = true; some;) {   // a few at a time, for as long as any can be taken
+    some = false; for (const x of await phone.ask('inbox')) { const rec = await keepOne(x); if (!rec) continue; some = true; await phone.ask('taken', { file: x.file }); if (rec.id) out.push(rec); }
+  }
+  return out;
 }
+/* Resolves to the new run, to true when it was here already, or to null when it could not be saved */
+async function keepOne(x) {
+  const own = { kg: lastWeight() || 70, unit: S.prof.unit || 'km' }; let made = x.health ? fromHealth(x.health, own) : x.steps ? fromSteps(x.steps, own) : { run: x.run, track: x.track }; if (x.beats?.length) made = withBeats(made, x.beats);
+  const had = twin(made.run); if (!had) return await saveRun(made.run, made.track) || null; if (had.hr || !made.run.hr) return true;
+  /* a watch measured the heart during a run that was recorded here */
+  const both = withBeats({ run: had, track: await trackOf(had) }, x.health?.beats || x.beats || []); return await saveRun({ ...both.run, hr: both.run.hr || made.run.hr, hrMax: both.run.hrMax || made.run.hrMax }, both.track) ? true : null;
+}
+/* steps and the heart rate at rest for each day, from Apple Health or the phone itself: [{ d, steps, rest }] */
+export async function takeDays(list) { for (const { d, steps, rest } of list) { const had = S.days.get(d) || {}, patch = {}; if (steps > (had.steps || 0)) patch.steps = steps; if (rest && rest !== had.rest) patch.rest = rest; if (Object.keys(patch).length && !S.demo) await patchDay(d, patch); } }
 const app = phone && {
   ready: () => phone.ask('ready', { indoor: live.indoor }).then(took), arm: () => phone.ask('arm', options()).then(took),
   async begin() { const s = await phone.ask('begin', options()); took(s); saveProf({ kind: live.kind }); return s.phase === 'on'; },
   pause: () => phone.ask('pause').then(took), resume: () => phone.ask('resume').then(took), drop: () => phone.ask('drop').then(took),
   async finish() { took(await phone.ask('finish')); const l = await collect(); if (!l.length) toast('Too short to save'); return l.at(-1) || null; },
-  async recover() { phone.on('live', took); took(await phone.ask('state')); return live.phase === 'on'; }
+  async recover() { phone.on('live', took); phone.on('days', takeDays); took(await phone.ask('state')); return live.phase === 'on'; }
 };
 
 /* ---------- for the screens ---------- */
 const now = app || web;
 export const ready = kind => { if (kind) live.kind = kind; return now.ready(); };
-export const change = patch => { Object.assign(live, patch); if (live.phase === 'ready') { if (patch.indoor === true) unlook(); if (patch.indoor === false) look(); } tell(); };
+export const change = patch => { Object.assign(live, patch); if (live.phase === 'ready' && 'indoor' in patch) app ? app.ready() : patch.indoor ? unlook() : look(); tell(); };
 export const arm = () => now.arm(), begin = () => now.begin(), pause = () => now.pause(), resume = () => now.resume(), drop = () => now.drop(), recover = () => now.recover();
 let ending = null; export const finish = at => ending ||= now.finish(at).finally(() => { ending = null; });
 /* a heart rate from a strap */

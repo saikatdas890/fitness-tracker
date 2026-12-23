@@ -1,0 +1,57 @@
+import XCTest
+@testable import FitnessTracker
+
+/// The parts that work without a screen
+final class PartsTests: XCTestCase {
+    private let day = Date(timeIntervalSince1970: 1_766_112_300)
+    private func seen(_ list: [(Double, OnFoot.Kind)]) -> [OnFoot.Seen] { list.map { .init(start: day.addingTimeInterval($0.0 * 60), kind: $0.1, sure: true) } }
+
+    func testWalksAreFoundInWhatTheMotionChipSaw() {
+        let end = day.addingTimeInterval(100 * 60)
+        let one = OnFoot.spans(seen([(0, .other), (10, .walk), (18, .other), (20, .walk), (40, .other), (60, .ride), (80, .run), (95, .other)]), until: end)
+        XCTAssertEqual(one.count, 2)
+        XCTAssertEqual(one[0].start, day.addingTimeInterval(600)); XCTAssertEqual(one[0].end, day.addingTimeInterval(2400)); XCTAssertEqual(one[0].moving, 28 * 60, "the crossing in between is not walking"); XCTAssertFalse(one[0].running)
+        XCTAssertTrue(one[1].running); XCTAssertEqual(one[1].moving, 900)
+        XCTAssertEqual(OnFoot.spans(seen([(0, .walk), (5, .ride), (6, .walk), (10, .other)]), until: end).count, 2, "a ride ends a walk")
+        XCTAssertEqual(OnFoot.spans(seen([(0, .walk), (5, .other), (9, .walk), (12, .other)]), until: end).count, 2, "so does a rest of more than three minutes")
+        XCTAssertTrue(OnFoot.spans([], until: end).isEmpty)
+    }
+    func testItKnowsSinceWhenSomeoneWalks() {
+        let now = day.addingTimeInterval(20 * 60)
+        XCTAssertEqual(OnFoot.since(seen([(0, .other), (15, .walk)]), now: now), day.addingTimeInterval(900))
+        XCTAssertNil(OnFoot.since(seen([(0, .other), (19.5, .walk)]), now: now), "half a minute is not a walk")
+        XCTAssertNil(OnFoot.since(seen([(0, .walk), (15, .other)]), now: now)); XCTAssertNil(OnFoot.since(seen([(0, .walk), (10, .ride)]), now: now))
+    }
+    func testHeartRatePackets() {
+        XCTAssertEqual(Strap.read(Data([0x06, 0x48])), 72); XCTAssertEqual(Strap.read(Data([0x01, 0x2C, 0x01])), 300); XCTAssertEqual(Strap.read(Data([0x16, 0x99, 0x10, 0x02])), 153); XCTAssertNil(Strap.read(Data([0x00]))); XCTAssertNil(Strap.read(Data([0x01, 0x20])))
+    }
+
+    @MainActor func testTheEngineMeasuresARun() throws {
+        let engine = try XCTUnwrap(Engine(["type": "run", "kg": 70, "unit": "km", "autoPause": true, "goal": NSNull(), "indoor": false]))
+        let t0 = day.ms; engine.play(["b", t0])
+        for i in 0..<700 { engine.play(["f", t0 + Double(i) * 1000, 12.9763 + Double(i) * 3 / 111195, 77.5929, 5, 905 + Double(i) / 50, 1, 3.0]); if i % 5 == 0 { engine.play(["h", t0 + Double(i) * 1000, 150]) } }
+        let now = engine.state(t0 + 700_000)
+        XCTAssertEqual(now["m"] as? Double ?? 0, 2097, accuracy: 25); XCTAssertEqual(now["s"] as? Double ?? 0, 700, accuracy: 1); XCTAssertEqual(now["hr"] as? Int, 150); XCTAssertEqual(now["up"] as? Double ?? 0, 13, accuracy: 3)
+        XCTAssertEqual(engine.words().first, "Run started."); XCTAssertFalse(engine.drawing().isEmpty)
+        let done = try XCTUnwrap(engine.end(t0 + 700_000)), run = try XCTUnwrap(done["run"] as? [String: Any]), track = try XCTUnwrap(done["track"] as? [String: Any])
+        XCTAssertEqual(run["type"] as? String, "run"); XCTAssertGreaterThan(track["n"] as? Int ?? 0, 600); XCTAssertEqual((run["splits"] as? [Any])?.count, 3)
+        XCTAssertTrue(JSONSerialization.isValidJSONObject(done))
+    }
+    @MainActor func testStepsGiveTheDistanceIndoors() throws {
+        let engine = try XCTUnwrap(Engine(["type": "walk", "kg": 70, "indoor": true])); let t0 = day.ms; engine.play(["b", t0])
+        for i in 1...100 { engine.play(["s", t0 + Double(i) * 3000, Double(i) * 5, Double(i) * 3.6]) }
+        XCTAssertEqual(engine.state(t0 + 300_000)["m"] as? Double ?? 0, 360, accuracy: 5)
+    }
+
+    func testRecordingsWaitUntilTheyAreTaken() throws {
+        for item in Store.inbox() { Store.taken(item["file"] as? String ?? "") }
+        XCTAssertTrue(Store.put(["run": ["m": 1000], "track": NSNull()])); XCTAssertFalse(Store.put(["bad": day]))
+        let one = try XCTUnwrap(Store.inbox().first); XCTAssertEqual((one["run"] as? [String: Any])?["m"] as? Int, 1000)
+        Store.taken(try XCTUnwrap(one["file"] as? String)); XCTAssertTrue(Store.inbox().isEmpty)
+    }
+    func testTheRecordingInProgressSurvives() {
+        Store.clearEvents(); Store.add(["o", ["type": "run"]]); Store.add(["b", 1.0]); Store.add(["f", 2.0, 12.9, 77.5, 5, NSNull(), 1, 3.0])
+        let back = Store.events(); XCTAssertEqual(back.count, 3); XCTAssertEqual(back[2].first as? String, "f"); XCTAssertTrue(back[2][5] is NSNull); Store.clearEvents(); XCTAssertTrue(Store.events().isEmpty)
+    }
+    @MainActor func testClock() { XCTAssertEqual(LiveCard.clock(65), "1:05"); XCTAssertEqual(LiveCard.clock(3725), "1:02:05") }
+}

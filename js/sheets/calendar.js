@@ -1,6 +1,7 @@
 /* A month at a time, like the iPhone's Calendar. Swipe or use the arrows; tapping a day opens it on Today. */
 import { html, useEffect, useLayoutEffect, useRef, useState } from '../vendor/preact.js';
-import { S, useStore, daySum, loggedDays, goals, goTo, loadSpan } from '../store.js';
+import { S, useStore, daySum, loggedDays, runs, dayRuns, moved as burned, burns, goals, goTo } from '../store.js';
+import { count } from '../move.js';
 import { Icon } from '../ui.js';
 import { Sheet, Done } from '../sheet.js';
 import { today, shift, day, iso, nice, fmt, clamp, calm, cx } from '../util.js';
@@ -16,9 +17,9 @@ const lengthOf = n => new Date(Math.floor(n / 12), n % 12 + 1, 0).getDate();
 function Month({ n, stop, goal, onPick }) {
   const start = startOf(n), blanks = (day(start).getDay() - FIRST + 7) % 7;
   return html`<ol>${Array.from({ length: lengthOf(n) }, (_, i) => {
-    const d = shift(start, i), kcal = daySum(d)[0], late = d > today();
-    return html`<li key=${d} style=${i ? undefined : `grid-column-start:${blanks + 1}`}><button type="button" data-d=${d} class=${cx(d === today() && 'now', kcal > goal * 1.1 && 'over')} disabled=${late} tabindex=${d === stop ? 0 : -1} aria-current=${d === today() ? 'date' : undefined} aria-pressed=${late ? undefined : d === S.date}
-      aria-label=${`${nice(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${kcal ? fmt(kcal, 0) + ' kcal' : 'nothing logged'}`} onClick=${() => onPick(d)}><b>${i + 1}</b>${kcal > 0 && html`<i><u style=${`width:${Math.min(100, kcal / goal * 100)}%`}></u></i>`}</button></li>`;
+    const d = shift(start, i), kcal = daySum(d)[0], late = d > today(), ran = dayRuns(d), most = goal + (burns() ? burned(d) : 0);
+    return html`<li key=${d} style=${i ? undefined : `grid-column-start:${blanks + 1}`}><button type="button" data-d=${d} class=${cx(d === today() && 'now', kcal > most * 1.1 && 'over')} disabled=${late} tabindex=${d === stop ? 0 : -1} aria-current=${d === today() ? 'date' : undefined} aria-pressed=${late ? undefined : d === S.date}
+      aria-label=${`${nice(d, { weekday: 'long', day: 'numeric', month: 'long' })}, ${kcal ? fmt(kcal, 0) + ' kcal' : 'no meals'}${ran.length ? ', ' + count(ran) : ''}`} onClick=${() => onPick(d)}><b>${i + 1}</b>${ran.length > 0 && html`<span class="ran"></span>`}${kcal > 0 && html`<i><u style=${`width:${Math.min(100, kcal / most * 100)}%`}></u></i>`}</button></li>`;
   })}</ol>`;
 }
 
@@ -32,7 +33,7 @@ function moved(d, key) {
 
 export function CalendarSheet({ close }) {
   useStore();
-  const last = monthOf(today()), first = clamp(monthOf(loggedDays()[0] || S.date), last - 119, last - 11);   // a year at least, ten at most
+  const last = monthOf(today()), first = clamp(monthOf([loggedDays()[0], runs().at(-1)?.d, S.date].filter(Boolean).sort()[0]), last - 119, last - 11);   // a year at least, ten at most
   const [page, setPage] = useState(Math.max(first, monthOf(S.date))), [cursor, setCursor] = useState(''), box = useRef(), aim = useRef(page), settle = useRef();
   const pages = Array.from({ length: last - first + 1 }, (_, i) => first + i), goal = goals().kcal;
   /* the day that Tab reaches, and arrow keys start from */
@@ -44,7 +45,6 @@ export function CalendarSheet({ close }) {
     const n = clamp(first + Math.round(box.current.scrollLeft / box.current.clientWidth), first, last); if (n !== page) setPage(n);
     clearTimeout(settle.current); settle.current = setTimeout(() => { aim.current = n; }, 150);   // a swipe has come to rest, so the arrows go on from here
   };
-  useEffect(() => { loadSpan(startOf(page), shift(startOf(page + 1), -1)); }, [page]);
   useEffect(() => { if (cursor) box.current.querySelector(`[data-d="${cursor}"]`)?.focus({ preventScroll: true }); }, [cursor]);
   const keys = e => {
     const d = moved(e.target.dataset?.d || stop, e.key); if (!d) return; e.preventDefault();
