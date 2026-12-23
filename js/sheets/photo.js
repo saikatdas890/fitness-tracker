@@ -10,7 +10,7 @@ import { html, useEffect, useRef, useState } from '../vendor/preact.js';
 import { S, autoName } from '../store.js';
 import { Sheet, confirm } from '../sheet.js';
 import { Icon, Portion, Row } from '../ui.js';
-import { amount, byCode, itemOf, local, measures, portion, short } from '../foods.js';
+import { byCode, itemOf, local, measures, portion, short } from '../foods.js';
 import { cx, fmt, plural } from '../util.js';
 import { toast } from '../notify.js';
 import { sumItems } from '../nutrition.js';

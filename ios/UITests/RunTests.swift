@@ -52,12 +52,12 @@ final class RunTests: XCTestCase {
         XCTAssertEqual(health.value as? String, "1"); tap("Done"); tap("Done"); sleep(1); tap("Activity"); tap("Start a run"); sleep(2); allow(); sleep(2); tap("Start"); sleep(65); tap("Pause"); tap("Finish"); sleep(6); shot("34 saved to health"); tap("Done")
     }
     func test5Meals() {
-        open(); tap("Add a meal"); sleep(2); shot("40 add a meal"); tap("Describe"); sleep(1); page.textViews.firstMatch.tap(); page.textViews.firstMatch.typeText("2 idli and sambar"); sleep(1); shot("41 describe"); tap("Read it"); sleep(3); shot("42 read"); note("42 words", words())
-        app.terminate(); open([]); sleep(3); tap("Measure"); sleep(3); allow(); shot("43 pulse"); note("43 words", words())
+        open(); tap("Add a meal"); sleep(2); shot("40 add a meal"); tap("Describe"); sleep(1); page.textViews.firstMatch.tap(); page.textViews.firstMatch.typeText("2 idli and sambar"); sleep(1); shot("41 describe"); tap("Find foods"); sleep(3); shot("42 found"); note("42 words", words()); XCTAssertTrue(words().contains("Sambar"), words())
+        app.terminate(); open([]); sleep(3); tap("Activity"); sleep(1); tap("Measure"); sleep(3); allow(); shot("43 pulse"); note("43 words", words())
     }
     func test6Map() {
         let since = "const t0 = performance.now(), after = () => Math.round(performance.now() - t0) + ' ms'; new MutationObserver(() => { for (const [k, q] of [['canvas', '.map-box canvas'], ['painted', '.map-box.there']]) if (!window['saw' + k] && document.querySelector(q)) { window['saw' + k] = 1; console.warn('map:', k, after()); } }).observe(document, { subtree: true, childList: true, attributes: true });"
-        open(script: since); tap("Activity"); tap("See an example"); sleep(2); let run = page.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Morning run'")).firstMatch
+        open(script: since); tap("Activity"); sleep(1); page.swipeUp(); sleep(1); tap("See an example"); sleep(2); page.swipeDown(); sleep(1); let run = page.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Morning run'")).firstMatch
         if run.waitForExistence(timeout: 8) { run.tap() }; sleep(5); shot("60 before the map"); sleep(45); shot("61 with the map"); tap("Open the map"); sleep(30); shot("62 large map")
     }
 }

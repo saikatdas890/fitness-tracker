@@ -44,7 +44,7 @@
 .map-view { position: absolute; inset: 0; opacity: 0; transition: opacity .3s; }
 .map-box.there .map-view { opacity: 1; }
 .map-box.there > .route { opacity: 0; }
-.map-sheet { height: 100dvh; }
+.map-sheet { height: 100dvh; border-radius: 0; padding-top: var(--safe-t); }
 .map-sheet .sheet-body { padding: 0; }
 .map-sheet .map-box { height: 100%; }
 .map-by { position: absolute; z-index: 1; right: 0; bottom: 0; padding: 2px 8px; border-radius: 6px 0 0; background: light-dark(rgb(255 255 255 / .8), rgb(0 0 0 / .6)); font-size: .6875rem; line-height: 1.5; color: var(--ink2); }

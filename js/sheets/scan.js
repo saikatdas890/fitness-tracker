@@ -1,7 +1,7 @@
 /* Scan a pack: read its barcode, look the number up, check the values, keep the food. Website only.
    Resolves to the saved food. Only the number is sent, to Open Food Facts, and only when the pack isn't saved here already. */
 import { html, useEffect, useRef, useState } from '../vendor/preact.js';
-import { S, saveFood } from '../store.js';
+import { saveFood } from '../store.js';
 import { Sheet } from '../sheet.js';
 import { IconBtn, Note, Seg, TextRow } from '../ui.js';
 import { byCode, myFoods } from '../foods.js';

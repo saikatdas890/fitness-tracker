@@ -1,9 +1,9 @@
 /* Heart rate: read it from a fingertip over the camera, or type it in, and see how it was. */
 import { html, useEffect, useRef, useState } from '../vendor/preact.js';
 import { useStore, pulses, addPulse, removePulse, restOf } from '../store.js';
-import { Icon, Section, Seg, Swipe, Row, Note, Ring } from '../ui.js';
+import { Icon, Section, Seg, Swipe, Row, Ring } from '../ui.js';
 import { Sheet, Done } from '../sheet.js';
-import { today, daysBack, gapDays, fmt, cx } from '../util.js';
+import { today, daysBack, fmt } from '../util.js';
 import { pulseReader } from '../pulse.js';
 import { timeOf, dayOf } from '../move.js';
 import { shortDay } from '../activity.js';

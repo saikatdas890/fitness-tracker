@@ -263,6 +263,7 @@ dialog { border: 0; padding: 0; color: inherit; max-width: none; max-height: non
 .sheet { position: fixed; inset: auto 0 0; margin: 0 auto; width: 100%; max-width: 640px; height: calc(100dvh - var(--safe-t) - 10px); background: var(--bg); border-radius: var(--r4) var(--r4) 0 0; overflow: hidden; display: none; flex-direction: column; animation: sheet-in .42s var(--ease); }
 .sheet { --bg: light-dark(#f2f2f7, #1c1c1e); --card: light-dark(#fff, #2c2c2e); --track: light-dark(#e5e5ea, #48484a); --ink2: light-dark(#636366, #aeaeb2); }   /* in the dark, what lies on top is lighter */
 .sheet[open] { display: flex; }
+.sheet { box-shadow: 0 100px var(--bg); }   /* goes on below its edge: iPhones show what is there behind the bar on top of the keyboard */
 .sheet.auto { height: auto; max-height: calc(100dvh - var(--safe-t) - 10px); }
 .sheet::backdrop { background: rgb(0 0 0 / .32); animation: fade-in .3s; }
 .sheet.closing { transform: translateY(100%); transition: transform .28s cubic-bezier(.4, 0, 1, 1); }
@@ -367,6 +368,7 @@ h1:focus-visible, .sheet-bar h2:focus-visible, .sheet-bar span:focus-visible { o
   .dock .add { width: 100%; height: 48px; border-radius: var(--pill); order: 2; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; box-shadow: none; margin-top: 12px; }
   .sheet, .sheet.auto { inset: 0; margin: auto; height: min(780px, 100dvh - 64px); border-radius: var(--r4); width: 580px; animation-name: pop-in; animation-duration: .26s; }
   .sheet.auto { height: fit-content; max-height: min(780px, 100dvh - 64px); }
+  .sheet { box-shadow: none; }
   .sheet.closing { transform: scale(.97); opacity: 0; transition: transform .16s, opacity .16s; }
   .sheet-bar { touch-action: auto; }
   .sheet-bar::before { display: none; }

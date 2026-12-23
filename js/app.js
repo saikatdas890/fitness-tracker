@@ -8,7 +8,7 @@ import { startPwa, takeShared } from './pwa.js';
 import { Icon } from './ui.js';
 import { Sheets, Toast, closeSheets, sheetOpen } from './sheet.js';
 import { openAdd, openMeal, openPhoto, openWater, openWelcome, openRecord, openRun, openPulse, warmUp } from './sheets/index.js';
-import { live, useLive, recover, collect, busy } from './live.js';
+import { useLive, recover, collect, busy } from './live.js';
 import { KIND, count, far, clock } from './move.js';
 import { unit, lastKind } from './activity.js';
 import { toast } from './notify.js';

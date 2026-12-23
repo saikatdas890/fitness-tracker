@@ -2,11 +2,11 @@
 import { html, useEffect, useMemo, useRef, useState } from '../vendor/preact.js';
 import { S, useStore, runs, saveRun, removeRun, trackOf, lastWeight } from '../store.js';
 import { Section, Row, Seg, TextRow, Icon } from '../ui.js';
-import { Sheet, Done, choose, alertBox } from '../sheet.js';
+import { Sheet, Done, choose } from '../sheet.js';
 import { toast } from '../notify.js';
-import { today, isDate, nice, day, fmt, cx, clamp } from '../util.js';
+import { today, nice, fmt, cx, clamp } from '../util.js';
 import { unpack, energy, UNITS, thin } from '../track.js';
-import { KIND, far, about, pace, paceOf, spell, clock, titleOf, timeOf, heldBy, maxHr, zones, ZONES, along, splitsOf, dayOf } from '../move.js';
+import { KIND, far, pace, paceOf, spell, clock, titleOf, timeOf, heldBy, maxHr, zones, ZONES, along, splitsOf } from '../move.js';
 import { unit, shortDay, Stats, statsOf, Route } from '../activity.js';
 import { Figure, Trace } from '../charts.js';
 import { DateRow } from './parts.js';
@@ -30,7 +30,7 @@ export function MapSheet({ run, rows }) { return html`<${Sheet} class="map-sheet
 
 /* ---------- parts ---------- */
 function Splits({ list, u }) {
-  const whole = list.filter(x => x[0] > UNITS[u].m * .98), per = x => x[1] / x[0] * 1000, best = Math.min(...whole.map(per)), worst = Math.max(...list.map(per)), hr = list.some(x => x[3]), up = list.some(x => x[2]);
+  const whole = list.filter(x => x[0] > UNITS[u].m * .98), per = x => x[1] / x[0] * 1000, best = Math.min(...whole.map(per)), hr = list.some(x => x[3]), up = list.some(x => x[2]);
   return html`<${Section} title="Splits"><table class=${cx('card splits', hr && 'has-hr', up && 'has-up')}><thead><tr><th scope="col">${u}</th><th scope="col">Pace</th>${up && html`<th scope="col">Climb</th>`}${hr && html`<th scope="col">bpm</th>`}</tr></thead>
     <tbody>${list.map((x, i) => html`<tr key=${i}><th scope="row" class="num">${x[0] > UNITS[u].m * .98 ? i + 1 : far(x[0], u)}</th><td><span class="len"><i class=${cx(per(x) === best && whole.length > 1 && 'best')} style=${`width:${clamp(best / per(x) * 100, 12, 100)}%`}></i></span><b class="num">${pace(per(x), u)}</b></td>${up && html`<td class="num">${x[2] ? `${x[2]} m` : '–'}</td>`}${hr && html`<td class="num">${x[3] || '–'}</td>`}</tr>`)}</tbody></table></${Section}>`;
 }

@@ -4,7 +4,7 @@
      const food = await openSheet(FoodPicker, { slot });       resolves with whatever the sheet passes to close()
      if (await confirm({ title: 'Delete this meal?', ok: 'Delete', bad: true })) ...
      const pick = await choose({ title: 'Lunch', options: [{ label: 'Copy to today', value: 'copy' }] });   */
-import { html, createContext, useContext, useLayoutEffect, useEffect, useRef, useState } from './vendor/preact.js';
+import { html, createContext, useContext, useLayoutEffect, useRef, useState } from './vendor/preact.js';
 import { calm, cx } from './util.js';
 import { onToast } from './notify.js';
 

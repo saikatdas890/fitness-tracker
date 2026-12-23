@@ -8,7 +8,7 @@
    It is only believed when several looks at different moments agree. */
 const RATE = 30, LONG = 10, LEAST = 7, NEED = 14;         // samples a second, seconds looked at, seconds before the first number, seconds before it counts
 const SLOW = 40, FAST = 210;                              // beats a minute that are looked for
-const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1), median = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+const median = a => [...a].sort((x, y) => x - y)[a.length >> 1];
 const around = (a, half) => { const out = new Float64Array(a.length); let sum = 0, n = 0; for (let i = -half; i < a.length; i++) { if (i + half < a.length) { sum += a[i + half]; n++; } if (i - half - 1 >= 0) { sum -= a[i - half - 1]; n--; } if (i >= 0) out[i] = sum / n; } return out; };   // running average
 
 /* a finger over the lens lets hardly anything through but red */

@@ -7,7 +7,7 @@ import { saveFood } from '../store.js';
 import { Sheet, confirm } from '../sheet.js';
 import { Note, NumRow, Seg, TextRow } from '../ui.js';
 import { byCode } from '../foods.js';
-import { NAME, UNIT, at } from '../nutrition.js';
+import { NAME, UNIT } from '../nutrition.js';
 import { cap, fmt } from '../util.js';
 import { LABEL, MAIN, doubt, fromLabel, singular, toLabel } from '../pack.js';
 
