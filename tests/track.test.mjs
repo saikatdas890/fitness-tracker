@@ -110,6 +110,11 @@ test('standing is not walking, whatever the phone thinks where it is', () => {
   const w = walkOf({ dist: 1, v: 0, stops: [[0, 1800]] }); for (const fixes of [w.fixes, wifi(w.fixes), byWindow(w.fixes), []]) { const o = both(w, { fixes }); assert.ok(o.m < 25, `${o.m} m`); assert.equal(o.mode, 'auto'); assert.ok(o.s < 60); }
   const run = walkOf({ dist: 3000, v: 2.8, seed: 9, noise: SKY, stops: [[1000, 60]] }), t = run.fixes.findIndex(f => f.d >= 1000), o = both(run, { type: 'run', steps: stepsOf(run, { c: 165, spot: [[t + 5, t + 55]] }) }); near(o.m, run.dist, 25, 'and neither is jogging on the spot under an open sky');
 });
+test('nobody is told that they stand in the first seconds, before their steps are recognised', () => {
+  for (const slow of [0, 2000, 4000]) for (const fixes of [w => [], w => wifi(w.fixes), w => byWindow(w.fixes)]) {
+    const w = walkOf({ dist: 120, v: 1.1, seed: 5 }), o = both(w, { fixes: fixes(w), steps: stepsOf(w).map(([t, n, m, c]) => [t, t - w.fixes[0].t < 5000 + slow ? 0 : n, m, t - w.fixes[0].t < 5000 + slow ? 0 : c]) }); assert.equal(o.seen.auto, 0, `recognised ${slow} ms later`); near(o.m, cm * w.secs / 60, 8);
+  }
+});
 test('a rough position without steps measures nothing, but doesn’t claim that someone stands', () => {
   const w = walkOf({ dist: 330, v: 1.15, seed: 4 }), o = both(w, { fixes: wifi(w.fixes), steps: [] }); assert.equal(o.m, 0); assert.equal(o.seen.auto, 0); assert.deepEqual([o.gps, o.counts, o.feet], ['poor', false, false]);
 });
