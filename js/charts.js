@@ -72,10 +72,10 @@ const Goal = ({ goal, y, w, name }) => html`<line class="goal" ...${across(y(goa
 const Days = ({ texts, x, w, h }) => texts.map((t, i) => { const half = t.length * 3; return t && html`<text key=${i} x=${clamp(x(i), half, w - half)} y=${h - 4} text-anchor="middle">${t}</text>`; });
 
 /* ---------- bars ---------- */
-/* data: [{ v: number or null for a gap, x: text below or '', off: paler, over: in the warning colour }] */
-export function Bars({ data, target, goalName = 'Target', height = 176, tick = v => fmt(v, 0), label, say, pick = null, onPick }) {
+/* data: [{ v: number or null for a gap, x: text below or '', off: paler, over: in the warning colour }]; least: what the scale reaches at least, so that a tiny value looks tiny */
+export function Bars({ data, least = 0, target, goalName = 'Target', height = 176, tick = v => fmt(v, 0), label, say, pick = null, onPick }) {
   const box = useRef(), w = Math.max(40, useWidth(box) - RIGHT), n = data.length, slot = w / n, bw = Math.min(26, slot * (n > 10 ? .7 : .6)), floor = height - BELOW;
-  const top = Math.max(target || 0, ...data.map(b => b.v || 0)) * 1.03 || 1, y = v => floor - (floor - 6) * v / top, x = i => slot * (i + .5);
+  const top = Math.max(least, target || 0, ...data.map(b => b.v || 0)) * 1.03 || 1, y = v => floor - (floor - 6) * v / top, x = i => slot * (i + .5);
   return html`<${Plot} box=${box} n=${n} near=${px => clamp(Math.floor(px / slot), 0, n - 1)} pick=${pick} onPick=${onPick} label=${label} say=${say}><svg class="chart" width=${w + RIGHT} height=${height} aria-hidden="true">
     <${Lines} at=${rounds(0, top)} y=${y} w=${w} tick=${tick} goal=${target} />
     ${data.map((b, i) => b.v > 0 && html`<path key=${i} class=${cx('mark', b.over && 'over', (pick == null ? b.off : i !== pick) && 'off')} d=${column(x(i) - bw / 2, y(b.v), bw, floor)} />`)}
@@ -83,10 +83,10 @@ export function Bars({ data, target, goalName = 'Target', height = 176, tick = v
 }
 /* A card with a summary above bars; reading a bar swaps the summary for that bar's words.
    list: from bars() in insights.js; words(bar): { name, big, unit, line }; over: values above it are in the warning colour; hue: what is measured, for its colour */
-export function BarCard({ rest, list, words, target, goalName, over = Infinity, tick, label, hue }) {
+export function BarCard({ rest, list, words, least, target, goalName, over = Infinity, tick, label, hue }) {
   const [pick, setPick] = useState(null), ticks = dayTicks(list), say = i => { const w = i == null ? { line: rest.line } : words(list[i]); return [w.name, [w.big, w.unit].filter(Boolean).join(' '), w.line].filter(Boolean).join(', '); };
   return html`<section class=${cx('card pad', hue && 'c-' + hue)}><${Figure} rest=${rest} read=${pick != null && words(list[pick])} />
-    <${Bars} data=${list.map((b, i) => ({ v: b.v, x: ticks[i], off: b.off, over: b.v > over }))} target=${target} goalName=${goalName} tick=${tick} label=${label} pick=${pick} onPick=${setPick} say=${say} /></section>`;
+    <${Bars} data=${list.map((b, i) => ({ v: b.v, x: ticks[i], off: b.off, over: b.v > over }))} least=${least} target=${target} goalName=${goalName} tick=${tick} label=${label} pick=${pick} onPick=${setPick} say=${say} /></section>`;
 }
 /* a bar with rounded top corners, standing on the floor. Never thinner than a hairline, so a small value still shows */
 function column(x, y, w, floor) {

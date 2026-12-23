@@ -67,7 +67,7 @@ async function receive(request) {
 }
 
 /* written by tools/build_sw.mjs, do not edit */
-const VERSION = '384576770c';
+const VERSION = '219dc34b03';
 const FILES = {
   'css/activity.css': 'EVbAS9aYFf6sZfRW6D0hqe0OMhAg0kdaY+Cfwrf+X7Y=',
   'css/add.css': 'WtYesciz7PRfvRhhrpAfS86F9tnQ5tD5T9fTN4FpPF0=',
@@ -93,7 +93,7 @@ const FILES = {
   'js/app.js': 'QOfm4xW1lImSGFWiWxjlJJTqvEOVKcd2dOuoY3PF+DE=',
   'js/barcode.js': 'bhCE6M8rjFMkXA8ATcSGk4fJjE0t+xxnG80szyQUh0Y=',
   'js/boot.js': 'aYkf7Dx7fYmxN3B2KXDUVjkh2hl0QR0rxe35y9RaoN0=',
-  'js/charts.js': 'dg5VxMT/peAClM9RNjxQWKgOCJhqRZBwufoXPnrdfPw=',
+  'js/charts.js': 'cjsGgDXlix0aAj5FLHmMbh4f2u5s84oDXqajhoxCAyo=',
   'js/demo.js': 'PUEmQoJtAwFQeM/t4DoL7zdV0GAb72TLK/TEgMnaciQ=',
   'js/disk.js': 'ctBqfuMFxqFLINjRBrAnSx9AVT1IDMk9xr2100byIHg=',
   'js/files.js': 'FNy0PfRb1tLBPuBUuYBriGxmfczMP3Gp6RVJtGCUFcE=',
@@ -129,7 +129,7 @@ const FILES = {
   'js/sheets/myfood.js': 'x79rdZD2rjfrY6rO7sa0EJio/A7XJJ50r/fBPa3NHWw=',
   'js/sheets/nutrient.js': 'Lzc+rYslgmQacHdSOq3LqPh33aetJEy3bjsCkMO9CDI=',
   'js/sheets/parts.js': 'GAVxIgln+EI4xswOYaqzwAjcyjnsspyNicXYE/ZAJoE=',
-  'js/sheets/photo.js': 'U8dxdk6erMWkDRkpZWqsr5/BZduOLXrQiMZRd/1u5Io=',
+  'js/sheets/photo.js': 'tr54+rOOv0w2b9T+IXKvHkR9c/SfiRuAmjxR9WEV5VM=',
   'js/sheets/pulse.js': 'EwiS59IlIHxPibRo0WlyFMGUltN3Io/UcH/3ljOBhTM=',
   'js/sheets/quick.js': 'sl/DHSoF6BfDSsBxXzCJGe19NpwE4gsQqEBhY6eMtbI=',
   'js/sheets/reading.js': 'zqUw5NSUtu6k/nJ4F0VI5vCGikXOI4ZoAeWKQSmB21Q=',
@@ -146,10 +146,10 @@ const FILES = {
   'js/ui.js': 'rt249wKfl2GyzG9MdIw2/QWr9FK62btBW4VKaN528FE=',
   'js/util.js': 'JLQzrj4jUxpkJwove7P74zxpkLyCroUrxzfg2QiSLhg=',
   'js/vendor/preact.js': 'vJq4CWKeEHETKQ83LODKWdDsDfD6fzPNB6/s64Yw13c=',
-  'js/views/activity.js': '9AAnuuoOnx6/a4Mo5VqoY+9hk3xiQnATVzlW6PsJFuo=',
+  'js/views/activity.js': '/nCettu1qtGMEf9cPMd3ffhEQiRfjsFmCf3Surmlho0=',
   'js/views/foods.js': 'e3O1aXxVbhfymKGbMx7JIKDg/cPIV/saAq3NZLiUOgk=',
   'js/views/today.js': 'Wef3JNXJ0TuX43S6sPUFDi8pRrejkY3z9tL5K4USiXA=',
-  'js/views/trends.js': 'BwLamRerGWFPyTqSkc1ALuRETxa9uAf27toykGf37mE=',
+  'js/views/trends.js': 'bOnGACpYoMcmay1ulg9ddDTmcZrO0Fe88yFtNlP0NHg=',
   'manifest.webmanifest': 'o/r9oeUZHhBTkrN4dpUxzcP+s1Pt/svGZ3Tw+TSodc8=',
   'scan-worker.js': 'w0ahStmnpz1VpUClV3UZ7VPAbnkMuicitVVLNTwdbsk=',
   'standalone.js': '9Dh7Syi0YhwzSHnuf/BSd5L9u5X2qg7qTduT5lBl8Zo=',

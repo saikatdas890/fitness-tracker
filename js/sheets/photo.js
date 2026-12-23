@@ -14,7 +14,7 @@ import { amount, byCode, itemOf, local, measures, portion, short } from '../food
 import { cx, fmt, plural } from '../util.js';
 import { toast } from '../notify.js';
 import { sumItems } from '../nutrition.js';
-import { MOST, WAYS, current, downloaded, photoOf, readBy, readMeal, room, trouble } from '../reader.js';
+import { MOST, WAYS, current, downloaded, photoOf, readBy, readMeal, trouble } from '../reader.js';
 import { typed } from '../typed.js';
 import { openPick, openReader } from './index.js';
 
@@ -97,7 +97,7 @@ function Plate({ files, close }) {
   }
   const drop = gone => { gone.forEach(s => URL.revokeObjectURL(s.url)); all.current = all.current.filter(s => !gone.includes(s)); waiting.current = waiting.current.filter(s => !gone.includes(s)); setShots(all.current); };
   async function take(list) {
-    const free = await room() - all.current.length; if (list.length > free) toast(`A meal takes up to ${plural(all.current.length + free, 'photo')}, so the rest were left out.`);
+    const free = MOST - all.current.length; if (list.length > free) toast(`A meal takes up to ${plural(all.current.length + free, 'photo')}, so the rest were left out.`);
     const news = [...list].slice(0, free).map(file => ({ id: ++count, file, url: URL.createObjectURL(file) })); if (!news.length) return;
     all.current = [...all.current, ...news]; waiting.current = [...waiting.current, ...news]; setShots(all.current); setWhat(null); read();
   }

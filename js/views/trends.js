@@ -39,7 +39,7 @@ function Moves({ ds }) {
   const u = unit(), now = today(), per = u === 'mi' ? 1609.344 : 1000, all = ds.flatMap(dayRuns), t = total(all); if (!all.length) return null;
   const list = (ds.length > 45 ? weeks(ds) : ds.map(d => [d])).map(w => { const l = w.flatMap(dayRuns); return { from: w[0], to: w.at(-1), l, v: l.length ? total(l).m / per : null }; });
   const words = b => b.v == null ? { name: barName(b, now), unit: 'Nothing recorded' } : { name: barName(b, now), big: about(b.v * per, u), unit: u, line: `${count(b.l)}, ${spell(total(b.l).s)}` };
-  return html`<${BarCard} hue="move" rest=${{ name: 'Distance', big: about(t.m, u), unit: u, line: `${count(all)}, ${spell(t.s)}` }} list=${list} words=${words} tick=${v => fmt(v)} label=${`Distance by ${ds.length > 45 ? 'week' : 'day'}. ${about(t.m, u)} ${u} in all`} />`;
+  return html`<${BarCard} hue="move" rest=${{ name: 'Distance', big: about(t.m, u), unit: u, line: `${count(all)}, ${spell(t.s)}` }} list=${list} words=${words} least=${1} tick=${v => fmt(v)} label=${`Distance by ${ds.length > 45 ? 'week' : 'day'}. ${about(t.m, u)} ${u} in all`} />`;
 }
 function Steps({ ds }) {
   const of = d => S.days.get(d)?.steps || null, now = today(), a = average(ds, of, now); if (a.v == null) return null;
