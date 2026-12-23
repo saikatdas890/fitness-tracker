@@ -67,11 +67,11 @@ async function receive(request) {
 }
 
 /* written by tools/build_sw.mjs, do not edit */
-const VERSION = 'b26685b07f';
+const VERSION = '76270038f1';
 const FILES = {
   'css/activity.css': 'WoMspREtoVeKbiTJJ8RVmRfygTxrF63BrFLVSAh9hws=',
   'css/add.css': 'WtYesciz7PRfvRhhrpAfS86F9tnQ5tD5T9fTN4FpPF0=',
-  'css/app.css': 'mOVtA5BgBPKf0pz4JEvSjfwq4MTeA2XB0SkJjeSRNKY=',
+  'css/app.css': 'hM4RPPdjbMqH0ZTNmXu6sbTRgZKklqBjv6VBbILIA3A=',
   'css/body.css': 'ml9ZBdt/sTg/AfjPjJeX9mju6ANxNsD2RYGn1MhZVyU=',
   'css/foods.css': 'xcFteMzOYG0HxQhaxcfOsgZm9ndEyE/bhLROPHc4uaM=',
   'css/photo.css': 'leATCD5kO6fVa2iCQvVTVh8+Ld2kUhEFlsTbeK8V+jw=',
