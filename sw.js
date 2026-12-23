@@ -69,7 +69,7 @@ async function receive(request) {
 }
 
 /* written by tools/build_sw.mjs, do not edit */
-const VERSION = '88a58a20d7';
+const VERSION = '242b8c9401';
 const FILES = {
   'css/activity.css': 'QqJ/xHerJCuOC1fkF76Qowu10xm7/MYY5AEzxr/5EVI=',
   'css/add.css': 'WtYesciz7PRfvRhhrpAfS86F9tnQ5tD5T9fTN4FpPF0=',
@@ -101,7 +101,7 @@ const FILES = {
   'js/files.js': '6uSfJlsRunq9awIckpGADWEVTe9+/dBWnqkxeVdylJA=',
   'js/foods.js': 'U5Aim41WlJ9OqNjJQ7Ftw4FY1HSc/2uAfj3n+KCU/ps=',
   'js/give.js': '6ss2mWPH24u3TvEaIwuSTRil/B9oMxOlGW+etPe4OzU=',
-  'js/gpx.js': 'eNfvj0f/ZATSXBtYZuckRSo+IyIUlZbUYGRenSm/XiY=',
+  'js/gpx.js': 'B7IjK0CY9dE9idT6PgDKA4h3mdFrOtuDRPY4rM05ruA=',
   'js/health.js': 'dsEcLwQunZcCVrxFFQHVTjYxTiz59O4TKmrBqNmRo/w=',
   'js/icons.js': 'DY6NL6LlaubdjfGo0B4mnXnV6DBv8o9yTDyqeoENV18=',
   'js/ideas.js': 'YfVvpUhJQO5XeEnyUPLN/58shz7b9ykiDpqG16jYF8E=',
@@ -157,7 +157,7 @@ const FILES = {
   'manifest.webmanifest': 'o/r9oeUZHhBTkrN4dpUxzcP+s1Pt/svGZ3Tw+TSodc8=',
   'scan-worker.js': 'w0ahStmnpz1VpUClV3UZ7VPAbnkMuicitVVLNTwdbsk=',
   'standalone.js': 'xsNuDZt6EbdSC1IxM35dwa+53nX+EUfqUdjl0B7T3Hg=',
-  'vision-worker.js': 'xxCd8PqR8VKD5i/jUiHk8XhoPh9I5bchlmaLxkXenQE=',
+  'vision-worker.js': 'IbE/MmPC4wzcgnDl9Ec5NNORE4eWqgEE9OB4PU1uwGs=',
   'vision/ort.mjs': 'JEqN+ooY2jnw9UXFrA/EKx4l2narhS3Ig5d7D7M6dII='
 };
 const LATER = {
