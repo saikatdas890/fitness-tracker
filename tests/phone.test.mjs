@@ -16,5 +16,5 @@ test('deleting everything reaches all that the iPhone app keeps', () => {
   const kept = new Set(Object.entries(app).filter(([f]) => f !== 'Rehearsal.swift').flatMap(([, text]) => [...text.matchAll(/forKey: "(\w+)"/g)].map(m => m[1]))), forget = app['Store.swift'].match(/static func forget\(\)[\s\S]*?\n {4}\}/)[0];
   assert.ok(kept.has('rest') && kept.has('auto') && kept.has('health'), 'the search itself works'); assert.deepEqual([...kept].filter(k => !forget.includes(`"${k}"`)), []);
   const asked = app['Bridge.swift'].match(/case "forget":[\s\S]*?case /)[0]; for (const part of ['recorder.drop()', 'AutoRecorder.shared.turn(false', 'Health.shared.turn(false', 'Strap.shared.use(nil', 'Store.forget()']) assert.ok(asked.includes(part), part);
-  assert.match(read('js/sheets/data.js'), /async function forget\(\) \{\s*await drop\(\); await phone\?\.ask\('forget'\);/);
+  assert.match(read('js/sheets/data.js'), /async function forget\(\) \{[^}]*removeItem\(k\)[\s\S]*await drop\(\); await phone\?\.ask\('forget'\);\s*\}/, 'the keys go first, so none stays when the phone can’t delete its part');
 });

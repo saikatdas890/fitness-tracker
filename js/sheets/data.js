@@ -52,13 +52,13 @@ function RestoreSheet({ found, close }) {
 /* what this app keeps outside its records: a recording in progress with its route, looks, keys and the last backup.
    The iPhone app also stops recording by itself and reading Apple Health, and deletes the daily copies: see Store.forget() in ios/App */
 async function forget() {
-  await drop(); await phone?.ask('forget');
+  for (const box of ['localStorage', 'sessionStorage']) try { for (const k of Object.keys(window[box])) if (/^ft-/.test(k)) window[box].removeItem(k); } catch {}   // first, so that no key stays when something below fails
   globalThis.caches?.delete('fitness-shared').catch(() => {});   // photos another app sent
-  for (const box of ['localStorage', 'sessionStorage']) try { for (const k of Object.keys(window[box])) if (/^ft-/.test(k)) window[box].removeItem(k); } catch {}
+  await drop(); await phone?.ask('forget');
 }
 async function deleteAll() {
   if (S.demo) leaveDemo(); const mine = here();
-  if (!await confirm({ title: 'Delete everything?', message: `${mine ? `This deletes ${mine}, and` : 'This deletes'} your settings and any saved key ${phone ? 'from this phone, with the daily copies in the Files app' : 'from this browser'}.`, ok: 'Delete everything', bad: true })) return;
+  if (!await confirm({ title: 'Delete everything?', message: `${mine ? `This deletes ${mine}, and` : 'This deletes'} your settings and any saved key ${phone ? 'from this phone, with the daily copies in the Files app. What was saved to Apple Health stays there' : 'from this browser'}.`, ok: 'Delete everything', bad: true })) return;
   if (!await confirm({ title: 'This can’t be undone', message: 'Without a backup, there is no way to get it back.', ok: 'Delete everything', cancel: 'Keep it', bad: true })) return;
   try { await restore({ app: 'fitness-tracker', meals: [] }, 'replace'); } catch { return alertBox({ title: 'That didn’t work', message: 'Nothing was deleted. Reload the app, then try again.' }); }
   try { await forget(); } catch { return alertBox({ title: 'Something is left', message: 'Your records are deleted, but not everything else. Reload the app, then delete everything once more.' }); }

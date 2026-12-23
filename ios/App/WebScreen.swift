@@ -47,12 +47,12 @@ final class Guide: NSObject, WKNavigationDelegate, WKUIDelegate {
     }
     /// links that ask for a new window
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if let url = action.request.url, url.scheme == "https" { UIApplication.shared.open(url) }
+        if action.navigationType == .linkActivated, let url = action.request.url, url.scheme == "https" { UIApplication.shared.open(url) }
         return nil
     }
     /// iOS has asked the person once for the camera already, so the page doesn't have to ask again
     func webView(_ webView: WKWebView, decideMediaCapturePermissionsFor origin: WKSecurityOrigin, initiatedBy frame: WKFrameInfo, type: WKMediaCaptureType) async -> WKPermissionDecision {
-        origin.protocol == Files.scheme && type == .camera ? .grant : .deny
+        origin.protocol == Files.scheme && frame.isMainFrame && type == .camera ? .grant : .deny
     }
     /// iOS may close the page to save memory: open it again
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.load(URLRequest(url: Files.start)) }

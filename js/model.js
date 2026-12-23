@@ -45,14 +45,14 @@ export function cleanDay(id, b = {}) {
   const pulse = list(b.pulse).filter(x => x?.[0] > 0 && x[1] >= 25 && x[1] <= 240).slice(-60).map(x => [Math.round(num(x[0], 0, 1e14)), Math.round(x[1]), ['rest', 'after'].includes(x[2]) ? x[2] : '']); if (pulse.length) o.pulse = pulse;
   return o;
 }
-const ROUTE = /^[\d M]*$/, COLUMN = /^[?-~]*$/, MOST = { up: 2e4, down: 2e4, steps: 5e5, hr: 240, hrMax: 240, lost: 1e6 };
+const ROUTE = /^\d+ \d+(?: M?\d+ \d+)*/, COLUMN = /^[?-~]*$/, MOST = { up: 2e4, down: 2e4, steps: 5e5, hr: 240, hrMax: 240, lost: 1e6 };
 export function cleanRun(id, b = {}) {
   const t = num(b.t, 0, 1e14), s = Math.round(num(b.s, 0, 1e6)), o = { id: String(id), d: isDate(b.d) ? b.d : iso(new Date(t)), t, type: b.type === 'walk' ? 'walk' : 'run', name: text(b.name, 80), m: Math.round(num(b.m, 0, 1e6)), s, total: Math.max(s, Math.round(num(b.total, 0, 2e6))), kcal: Math.round(num(b.kcal, 0, 2e4)), src: ['gps', 'indoor', 'auto', 'health', 'file'].includes(b.src) ? b.src : 'typed', unit: b.unit === 'mi' ? 'mi' : 'km' };
   for (const [k, most] of Object.entries(MOST)) if (b[k] > 0) o[k] = Math.round(num(b[k], 0, most));
   if (b.note) o.note = text(b.note, 2000); if (b.ext) o.ext = text(b.ext, 120);
   const splits = list(b.splits).slice(0, 1000).map(x => [Math.round(num(x?.[0])), Math.round(num(x?.[1]) * 10) / 10, Math.round(num(x?.[2])), Math.round(num(x?.[3], 0, 240))]); if (splits.length) o.splits = splits;
   const best = Object.fromEntries(EFFORTS.map(([m]) => [Math.round(m), num(b.best?.[Math.round(m)])]).filter(x => x[1] > 0)); if (Object.keys(best).length) o.best = best;
-  if (b.line && ROUTE.test(b.line)) o.line = text(b.line, 1500); if (b.track) o.track = 1; return o;
+  const line = text(b.line, 1500).match(ROUTE)?.[0]; if (line) o.line = line; if (b.track) o.track = 1; return o;
 }
 export function cleanTrack(b) {
   const n = Math.round(num(b?.n, 0, 2e5)), o = { n }; if (!n) return null;

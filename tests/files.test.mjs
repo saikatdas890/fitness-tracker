@@ -41,6 +41,10 @@ test('keys and anything else unknown stay out of the file', () => {
   assert.ok(!packBackup(all).includes('sk-ant'));
 });
 
+test('a route sketch is pairs of numbers and nothing else', () => {
+  const line = x => cleanRun('r', { line: x }).line; assert.ok(made.run.line.length > 20); assert.equal(line(made.run.line), made.run.line); assert.equal(line('1 2 M3 4 5 6'), '1 2 M3 4 5 6');
+  for (const bad of ['', '1', 'M5000', ' ', 'M M', '"><script>', 5, {}, undefined]) assert.equal(line(bad), undefined, String(bad)); assert.equal(line('10 20 30'), '10 20', 'a cut end'); assert.equal(line('1 2 M'), '1 2'); assert.equal(line('1 2"/><script>'), '1 2'); assert.ok(line('10 20 '.repeat(1e5).trim()).length <= 1500);
+});
 test('damaged records are repaired or left out, never trusted', () => {
   const back = readBackup(JSON.stringify({ app: 'fitness-tracker', version: 3, saved: 'yesterday', runs: [{ id: 'q', t: 'x', m: -4, s: 1e9, type: 'swim', src: '<i>', line: '"><script>', splits: [['a']], best: { 1000: -1, x: 2 } }, { name: 'no id' }], tracks: [{ id: 'q', n: 2, lat: '<b>', s: '??' }, { id: 'nobody', n: 5 }], prof: { age: 12, kcal: 400, theme: '<b>' },
     meals: [null, 7, { name: 'no id' }, { id: 'x', d: 'never', slot: 'Brunch', thumb: 'javascript:alert(1)', items: [{ n: 'Rice', g: -5, v: ['a'] }] }],
