@@ -73,8 +73,8 @@ export async function feel() {
   try { live.motion = DeviceMotionEvent.requestPermission && await DeviceMotionEvent.requestPermission() !== 'granted' ? 'denied' : 'on'; } catch { live.motion = 'ask'; }
   if (live.motion === 'on' && !counter && live.phase !== 'off') { counter = stepCounter(); addEventListener('devicemotion', shake); } tell(); return !!counter;
 }
-/* true where people will be asked */
-export const asksMotion = () => !phone && live.motion !== 'on' && !!globalThis.DeviceMotionEvent?.requestPermission;
+/* true where people will be asked: on iPhones and iPads. Other browsers have the question too, and answer it themselves */
+export const asksMotion = () => !phone && live.motion !== 'on' && !!globalThis.DeviceMotionEvent?.requestPermission && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1));
 
 /* one window records at a time; another one leaves it alone */
 const claim = () => new Promise(ok => { if (!navigator.locks) return ok(true); navigator.locks.request('fitness-recording', { ifAvailable: true }, l => { ok(!!l); return l && new Promise(done => { free = done; }); }).catch(() => ok(true)); });

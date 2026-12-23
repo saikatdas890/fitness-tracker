@@ -38,7 +38,7 @@ function Ready({ l, auto, setAuto }) {
       <${SelectRow} label="Where" value=${l.indoor ? 'in' : 'out'} options=${[['out', 'Outdoors'], ['in', 'Indoors']]} onChange=${v => change({ indoor: v === 'in' })} />
       ${!l.indoor && html`<${SwitchRow} label="Start when I move" sub="Tap Start, then set off when you like" checked=${auto} onChange=${setAuto} />`}
       <${SwitchRow} label="Spoken updates" sub=${`Time and pace at every ${UNITS[u].one}`} checked=${S.prof.say !== 0} onChange=${say => saveProf({ say })} /></div>
-    ${phone ? l.indoor && html`<p class="sec-f">While the phone is locked, the numbers wait. They catch up when you open the app.</p>` : html`${asksMotion() && html`<${Note}>When you tap Start, your iPhone asks about motion. Tap Allow, so that your steps can be counted.</${Note}>`}
+    ${phone ? l.indoor && html`<p class="sec-f">While the phone is locked, the numbers wait. They catch up when you open the app.</p>` : html`${asksMotion() && html`<${Note}>When you tap Start, you are asked about motion. Tap Allow, so that your steps can be counted.</${Note}>`}
       <p class="sec-f">${isPhone() ? 'Keep this screen open while you move. It stays on by itself, but a web page can’t record once the phone is locked.' : 'This works best on a phone, which knows where it is.'}${l.awake === false ? ' This browser can’t keep the screen on, so set your phone not to lock by itself.' : ''}</p>`}</div>`;
 }
 
