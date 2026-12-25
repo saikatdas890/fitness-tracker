@@ -17,6 +17,7 @@ It grew out of [Calorie Tracker](https://github.com/saikatdas890/calorie-tracker
 - Reads your heart rate from a fingertip on the camera, or lets you tap along with your pulse
 - Imports GPX, TCX and FIT files from Strava, Garmin and others, and exports GPX
 - Logs meals from a photo, a description, a search over 1,200 foods and dishes, or the barcode on a pack
+- Offers what goes with a meal, from your own habits or typical plates, and similar foods with more of what your week was low in
 - Adds what you burned to the day's calories, and compares meals with the ICMR-NIN 2020 allowances
 - Logs water and weight, and shows how a week, a month or three months went
 
@@ -101,6 +102,8 @@ Choose who reads them in the app under **Settings > Photo reading**.
 | Dishes | Suggests up to 8, you tap the right ones | Names them | Names them |
 | Portions | Your usual amount or one serving, which you adjust | Estimated from the photo | Estimated from the photo |
 
+Google or Anthropic gets the photo or your words, and a list of common foods to choose from. The list is the same for everybody apart from foods that your words can mean. What you logged before is never part of it.
+
 Keys are encrypted on the device and sent only to the company they belong to. In the browser the lock for them can't be copied out, and in the iPhone app they are in the Keychain. They are never part of a backup. Never commit a key to this repository. All GitHub Pages sites under one username share a web address, so a page there that someone tampered with could still use a stored key. Use a separate key, and give a paid one a low spending limit.
 
 The reader on the device is described in the [Calorie Tracker readme](https://github.com/saikatdas890/calorie-tracker#how-well-the-on-device-reader-does).
@@ -130,6 +133,7 @@ The reader on the device is described in the [Calorie Tracker readme](https://gi
 | `js/move.js`, `js/map.js`, `js/gpx.js` | Words and numbers about activities, the map, activity files |
 | `js/store.js`, `js/disk.js`, `js/model.js` | What is saved, where, and the checks it passes |
 | `js/foods.js`, `js/nutrition.js`, `js/ideas.js`, `js/insights.js` | Food table and search, targets, suggestions, trends |
+| `js/links.js` | The food graph: what goes with a food, what is like it, and which foods an AI is told about |
 | `js/reader.js`, `js/typed.js`, `standalone.js` | Reading photos and descriptions, and the visitor's own keys |
 | `vision-worker.js`, `vision/`, `scan-worker.js`, `vendor/` | The photo reader, the barcode reader and the map program |
 | `js/pwa.js`, `sw.js`, `manifest.webmanifest` | Installing, offline use, updates and shared photos |

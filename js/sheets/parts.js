@@ -1,13 +1,21 @@
-/* Pieces shared by the add, meal, food and quick sheets. */
-import { html, useRef } from '../vendor/preact.js';
+/* Pieces shared by the sheets for food. */
+import { html, useMemo, useRef } from '../vendor/preact.js';
+import { S, goals } from '../store.js';
 import { Icon, Portion } from '../ui.js';
 import { SLOTS } from '../nutrition.js';
 import { byCode, short } from '../foods.js';
 import { today, isDate, dayName, nice, fmt } from '../util.js';
-import { changed, kcalOf } from '../plate.js';
+import { together } from '../links.js';
+import { changed, habits, kcalOf } from '../plate.js';
 
 /* "Today", "Yesterday" or "Thu, 18 Dec" */
 export const dayLabel = d => { const n = dayName(d); return n === 'Today' || n === 'Yesterday' ? n : nice(d, { weekday: 'short', day: 'numeric', month: 'short', year: d.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' }); };
+
+/* an amount of a nutrient. Vitamins needed in tiny amounts get two decimals */
+export const fine = (k, v) => fmt(v, goals()[k] < 5 && v < 9.95 ? 2 : undefined);
+
+/* What this person eats, see habits() in plate.js, and own: what they eat together, see links.js. Read once for as long as a sheet is open, and again if the meals change underneath it */
+export const useHabits = () => useMemo(() => ({ ...habits(S.meals.values()), own: together(S.meals.values()) }), [S.meals, S.meals.size]);
 
 /* The meal as a sheet title that opens the phone's own menu. The day is only shown when it is not today. */
 export const MealTitle = ({ slot, d, onChange }) => html`<label class="pull"><span>${slot}<${Icon} name="caret-down" w="bold" size=${13} /></span><select aria-label="Meal" value=${slot} onChange=${e => onChange(e.currentTarget.value)}>${SLOTS.map(s => html`<option key=${s} value=${s} selected=${s === slot}>${s}</option>`)}</select></label>${d !== today() && html`<small>${dayLabel(d)}</small>`}`;

@@ -40,6 +40,7 @@
 .tray-sum > span { display: grid; }
 .tray-sum b { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .tray-sum b .i { color: var(--ink2); }
+.tray > .chips { margin-bottom: 10px; }   /* what goes with it */
 .tray > .list { max-height: min(44dvh, 380px, 100dvh - 200px); overflow-y: auto; overscroll-behavior: contain; margin: 4px 0 12px; }
 
 /* ---------- a food with its amount ---------- */

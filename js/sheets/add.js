@@ -8,17 +8,16 @@ import { Icon, IconBtn, SearchBox, Seg, Swipe } from '../ui.js';
 import * as table from '../foods.js';
 import { nowSlot } from '../nutrition.js';
 import { suits } from '../ideas.js';
-import { again, find, habits, kcalOf, keyOf, more, sized } from '../plate.js';
+import { goesWith } from '../links.js';
+import { again, find, kcalOf, keyOf, more, sized } from '../plate.js';
 import { cx, fmt, plural, shift, today } from '../util.js';
 import { openFood, openMeal, openMyFood, openPhoto, openQuick, openScan } from './index.js';
-import { ItemRow, MealTitle, useOnce } from './parts.js';
+import { ItemRow, MealTitle, useHabits, useOnce } from './parts.js';
 
 const { byCode, itemOf, local, portion, short } = table;
 const kcalText = items => `${fmt(kcalOf(items), 0)} kcal`;
 
 /* ---------- what to offer ---------- */
-/* read once for as long as a sheet is open, and again if the meals change underneath it */
-const useHabits = () => useMemo(() => habits(S.meals.values()), [S.meals, S.meals.size]);
 /* f in the amount this person last had, or one ordinary serving */
 const usual = (f, last) => { const it = last.get(f.code); return it ? sized(f, it) : itemOf(f); };
 /* for someone with no history yet */
@@ -50,7 +49,8 @@ export function AddSheet({ slot: first, d = today(), way, close }) {
   useStore();
   const [slot, setSlot] = useState(() => first || openSlot(d, nowSlot())), [q, setQ] = useState(''), [tab, setTab] = useState('recent');
   const [tray, setTray] = useState(NONE), [open, setOpen] = useState(false), file = useRef(), box = useRef(), one = useOnce();
-  const { last, likely } = useHabits(), items = tray.rows.map(r => r.it);
+  const { last, likely, own } = useHabits(), items = tray.rows.map(r => r.it);
+  const beside = useMemo(() => items.length ? goesWith([...items, ...dayMeals(d).filter(m => m.slot === slot).flatMap(m => m.items)], { own, last, diet: S.prof.diet }) : [], [tray.rows, own, slot, d]);
   const times = from => tray.rows.find(r => r.from === from)?.times || 0;
 
   /* ---------- collecting ---------- */
@@ -89,6 +89,7 @@ export function AddSheet({ slot: first, d = today(), way, close }) {
   const total = `${plural(items.length, 'item')}, ${kcalText(items)}`;
   return html`<${Sheet} label=${`Add to ${slot.toLowerCase()}`} title=${html`<${MealTitle} slot=${slot} d=${d} onChange=${setSlot} />`} onDismiss=${items.length ? leave : undefined}
       foot=${items.length > 0 && html`<div class="tray">${open && html`<div class="list" id="tray">${tray.rows.map(r => html`<${ItemRow} key=${r.id} item=${r.it} onChange=${it => change(r.id, it)} end=${html`<${IconBtn} icon="x" class="fill small" size=${14} label=${`Remove ${short(r.it.n)}`} onClick=${() => setRows(l => l.filter(x => x.id !== r.id))} />`} />`)}</div>`}
+        ${!open && beside.length > 0 && html`<div class="chips scroll" role="group" aria-label="Goes with it">${beside.map(it => html`<button type="button" class="chip" key=${keyOf(it)} aria-label=${`Add ${short(it.n)}, ${portion(it)}`} onMouseDown=${e => e.preventDefault()} onClick=${() => addFood(it)}><${Icon} name="plus" w="bold" size=${14} />${short(it.n)}</button>`)}</div>`}
         <div class="tray-bar"><button type="button" class="tray-sum" aria-expanded=${open} aria-controls="tray" aria-label=${`${total}. ${open ? 'Hide' : 'Review'}`} onClick=${() => setOpen(!open)}><span><b>${plural(items.length, 'item')}<${Icon} name=${open ? 'caret-down' : 'caret-up'} w="bold" size=${13} /></b><span class="t-sub dim num">${kcalText(items)}</span></span></button>
           <button type="button" class="btn go" onClick=${save}>Add to ${slot.toLowerCase()}</button></div></div>`}>
     <div class="find" ref=${box}><${SearchBox} placeholder="Search food" value=${q} onInput=${setQ} /></div>

@@ -4,12 +4,13 @@ import { S, useStore, dayMeals, daySum, hasMeals, goals } from '../store.js';
 import { Sheet, Done } from '../sheet.js';
 import { Section, Row, Seg, Empty } from '../ui.js';
 import { today, daysBack, gapDays, nice, fmt, cap, plural } from '../util.js';
-import { NAME, UNIT, CAP, at } from '../nutrition.js';
+import { NAME, UNIT, CAP, at, plain } from '../nutrition.js';
 import { short, portion, itemOf } from '../foods.js';
 import { sources, topSources } from '../ideas.js';
 import { BarCard, MeterRow } from '../charts.js';
 import { bars, barName, counted, mean, lowFirst, bare } from '../insights.js';
 import { openFood, openNutrient } from './index.js';
+import { fine } from './parts.js';
 
 /* what it does, in one sentence. General nutrition facts, no advice */
 const ROLE = {
@@ -33,9 +34,6 @@ const ROLE = {
   na: 'Sodium comes mostly from salt, and a high intake raises blood pressure. 2,000 mg is about 5 g of salt.',
   sfa: 'A high intake of saturated fat raises cholesterol. Ghee, butter, cream and coconut hold a lot of it.'
 };
-/* vitamins needed in tiny amounts get two decimals */
-const fine = (k, v) => fmt(v, goals()[k] < 5 && v < 9.95 ? 2 : undefined);
-const plain = k => NAME[k].replace(/ \(.*/, '').replace(/^./, c => c.toLowerCase());
 
 /* k: the nutrient, days: the dates its amount is averaged over */
 export function NutrientSheet({ k, days = [S.date] }) {

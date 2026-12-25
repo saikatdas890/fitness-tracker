@@ -30,6 +30,7 @@ export async function loadFoods(url = 'foods.json') {
 }
 export function setCustomFoods(list) { for (const f of mine) byCode.delete(f.code); mine = list.map(f => ({ ...f, src: -1, cat: -1, diet: 0, alias: f.brand || '' })); for (const f of mine) byCode.set(f.code, f); }
 export const myFoods = () => mine;
+export const everyday = wide => F.slice(0, tiers[wide ? 1 : 0]);   // the table starts with what everybody knows. wide: and with what many know
 
 /* ---------- browsing ---------- */
 /* what people across India have at each meal, for whoever has not logged anything yet: food codes, vegetarian and not, the most common first */

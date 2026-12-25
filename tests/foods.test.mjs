@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { K } from '../js/nutrition.js';
 import { F, CATS, POPULAR, SOURCE, amount, byCode, exact, isRaw, itemOf, loadFoods, local, manyOf, measures, portion, search, setCustomFoods, short, sourceOf } from '../js/foods.js';
 import { find } from '../js/plate.js';
-import { prompt } from '../js/reader.js';
+import { prompt, served } from '../js/reader.js';
 import { typed } from '../js/typed.js';
 import { suits } from '../js/ideas.js';
 import { demoData } from '../js/demo.js';
@@ -198,8 +198,8 @@ test('similar foods are marked, unless this person has eaten the food', () => {
   assert.equal(find('burger king', new Map()).close, true); assert.equal(find('dosa', new Map()).close, false); assert.equal(find('xyzzy', new Map()).close, false);
 });
 test('the photo reader is not offered dry and raw ingredients', () => {
-  const list = prompt('', 1).split('FOOD LIST (id|name)\n')[1].split('\n').map(x => F[Number(x.split('|')[0])]);
-  assert.ok(list.length > 1150 && list.every(Boolean)); assert.ok(prompt('', 1).includes(`${F.findIndex(f => f.code === 'ASC165')}|${byCode.get('ASC165').n}`), 'numbers still point at the right rows');
+  const all = prompt('', 1, F.filter(served)).split('FOOD LIST (id|name)\n')[1].split('\n'), list = all.map(x => F[Number(x.split('|')[0])]);
+  assert.ok(list.length > 1150 && list.every(Boolean)); assert.ok(all.every(x => F[x.split('|')[0]].n === x.slice(x.indexOf('|') + 1)), 'the numbers point at the right rows');
   assert.deepEqual(list.filter(isRaw).map(f => f.n.split(/[,(]/)[0].trim()).sort(), ['Beetroot', 'Cabbage', 'Capsicum', 'Carrot', 'Cucumber', 'Lettuce', 'Onion', 'Radish', 'Spring onion', 'Sweet corn', 'Tomato']);
 });
 test('words that every object knows are not amounts, and no number is too large', () => {
