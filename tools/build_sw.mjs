@@ -10,7 +10,7 @@ export const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 /* Every file in the repository must match one of these, so a new one can't be left out by accident. */
 const RULES = [
-  ['skip', /(^|\/)(\.|LICENSE|README)|^(sw\.js$|ios\/|tools\/|tests\/|screenshots\/|node_modules\/|package)/],
+  ['skip', /(^|\/)(\.|LICENSE|README|CLAUDE)|^(sw\.js$|ios\/|docs\/|tools\/|tests\/|screenshots\/|node_modules\/|package)/],
   ['skip', /^vision\/.+\.(bin|json)$/],                        // 25 MB; vision-worker.js keeps its own copy
   ['later', /^vendor\//],                                       // kept once it has been used
   ['files', /^(index\.html|foods\.json|manifest\.webmanifest|icon[\w-]*\.(svg|png)|[\w-]+\.js|vision\/ort\.mjs)$/],

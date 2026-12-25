@@ -140,6 +140,8 @@ The reader on the device is described in the [Calorie Tracker readme](https://gi
 | `foods.json` | Nutrition per 100 g |
 | `ios/` | The iPhone app |
 | `tests/` | Tests for the parts without a screen |
+| `docs/` | How the app is built and why, with diagrams |
+| `tools/graph.mjs`, `CLAUDE.md` | Finds its way in this code: `node tools/graph.mjs saveRun` shows where something is and what uses it |
 
 Scripts in `tools/` write `sw.js`, `js/icons.js`, `icon*`, `screenshots/` and `foods.json`. Change the script and not the file.
 
