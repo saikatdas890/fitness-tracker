@@ -17,6 +17,7 @@ export const CAP = [['na', 'Sodium', 'mg'], ['sfa', 'Saturated fat', 'g']];
 export const MACRO = [['p', 'Protein'], ['c', 'Carbs'], ['f', 'Fat']];
 export const UNIT = { kcal: 'kcal', p: 'g', c: 'g', f: 'g', sug: 'g', ...Object.fromEntries([...MIC, ...CAP].map(m => [m[0], m[2]])) };
 export const NAME = { kcal: 'Calories', p: 'Protein', c: 'Carbs', f: 'Fat', sug: 'Sugars', ...Object.fromEntries([...MIC, ...CAP].map(m => [m[0], m[1]])) };
+export const plain = k => NAME[k].replace(/ \(.*/, '').replace(/^./, c => c.toLowerCase());   // "vitamin B6", "thiamine"
 
 export const MIN_KCAL = 1200;
 

@@ -79,6 +79,10 @@ const TRACE = MIC.filter(m => m[0] !== 'fib').map(m => at[m[0]]);
 export const bare = item => item.v[0] * item.g / 100 >= 5 && TRACE.every(i => !item.v[i]);
 /* share of the allowance in whole percent, so that what is counted matches what is shown */
 export const percent = (sum, t, k) => Math.round(sum[at[k]] / t[k] * 100);
+/* days that say something about vitamins and minerals. A day of packs doesn't, because they come without those numbers */
+const telling = days => days.filter(x => x.meals.flatMap(m => m.items).filter(bare).reduce((a, i) => a + i.v[0] * i.g / 100, 0) <= x.sum[0] / 4);
+/* what these days were low in, the lowest first */
+export function lowIn(days, t) { const l = telling(days), sum = l.length > 2 && mean(l); return sum ? lowFirst(sum, t).filter(k => percent(sum, t, k) < 80) : []; }
 export const lowFirst = (sum, t) => MIC.map(m => m[0]).sort((a, b) => sum[at[a]] / t[a] - sum[at[b]] / t[b]);
 
 /* ---------- one or two things worth knowing ---------- */
@@ -99,7 +103,7 @@ function aboutCalories(days) {
 function aboutNutrients(days, t) {
   const salty = days.filter(x => x.sum[at.na] > t.na).length;
   if (salty > 1 && salty >= days.length / 4) return `Sodium was over its limit on ${times(salty, days.length)}.`;
-  const seen = days.filter(x => x.meals.flatMap(m => m.items).filter(bare).reduce((a, i) => a + i.v[0] * i.g / 100, 0) <= x.sum[0] / 4);   // a day of packs without vitamin data says nothing here
+  const seen = telling(days);
   if (seen.length < 4) return '';
   const wins = {}; for (const x of seen) { const [k] = lowFirst(x.sum, t); if (percent(x.sum, t, k) < 80) wins[k] = (wins[k] || 0) + 1; }
   const [top, next] = Object.entries(wins).sort((a, b) => b[1] - a[1]);
