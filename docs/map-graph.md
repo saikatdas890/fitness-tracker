@@ -59,10 +59,10 @@ In 24 made-up towns whose streets are known, with positions that are a few metre
 | --- | --- | --- | --- |
 | Suggestions, up to four | 1.7 | 4 | 4 |
 | Towns without any | 3 | 0 | 0 |
-| Length off by, in the middle | 12% | 6% | 2% |
+| Half of them within this much of 5 km | 12% | 6% | 2% |
 | Farthest from any street | 22 m | 22 m | 22 m |
 
-With 500 runs, and the processor slowed down to a quarter, the first list came after about 2.5 seconds, and the screen never stood still for more than a tenth of a second.
+With 500 runs, and the processor slowed down to a quarter, the first list came after about 3 seconds, and the screen never stood still for more than a tenth of a second.
 
 Two made-up people went through all of it in Chromium: one shares a run, the other opens the link, keeps the route, gets it suggested and follows it. The same screens work in WebKit, the engine of Safari. No real runs were used, and it has not been tried on a real iPhone yet.
 
