@@ -1,10 +1,11 @@
 /* A real map under a route. The map program (MapLibre, kept with this app) and its pictures (OpenFreeMap, from OpenStreetMap data) are only loaded when a map is shown.
      const map = await drawMap(box, { rows, dark, still });     rows: from unpack() in track.js; still: a picture that opens on a tap, not something to push around
+     map.me([lat, lng])     where the person is now; the map follows, but for a while after it was moved by hand
      map.remove()
    It resolves once the map has been painted with everything on it, so whatever stands in for it can stay until then. */
 import { mapRules } from './trust.js';
 
-const STYLE = 'https://tiles.openfreemap.org/styles/positron', INK = { route: ['#19873c', '#30d158'], edge: ['#fff', '#000'] };
+const STYLE = 'https://tiles.openfreemap.org/styles/positron', INK = { route: ['#19873c', '#30d158'], edge: ['#fff', '#000'], me: ['#0a66d8', '#0a84ff'] };
 let lib = null;
 const load = () => lib ||= import('../vendor/maplibre/maplibre-gl.mjs').then(m => { m.setTrustedTypesPolicy(mapRules); m.setWorkerUrl(new URL('../vendor/maplibre/maplibre-gl-worker.mjs', import.meta.url).href); return m; }).catch(e => { lib = null; throw e; });
 
@@ -37,5 +38,10 @@ export async function drawMap(box, { rows, dark, still, colour }) {
     });
     map.once('load', () => { clearTimeout(late); ok(); });
   }).catch(e => { map.remove(); throw e; });
-  return { map, remove: () => map.remove() };
+  let here = false, moved = 0; map.on('movestart', e => { if (e.originalEvent) moved = Date.now(); }); const point = at => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [at[1], at[0]] } });
+  const me = at => {
+    if (here) map.getSource('me').setData(point(at)); else { map.addSource('me', { type: 'geojson', data: point(at) }); map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: { 'circle-radius': 8, 'circle-color': INK.me[k], 'circle-stroke-width': 3, 'circle-stroke-color': '#fff' } }); }
+    if (Date.now() - moved > 9000) map.easeTo({ center: [at[1], at[0]], zoom: here ? map.getZoom() : 16, duration: here ? 900 : 0 }); here = true;
+  };
+  return { map, me, remove: () => map.remove() };
 }

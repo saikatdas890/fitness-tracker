@@ -70,10 +70,10 @@ function Alert({ title, message, options, close }) {
 export const confirm = ({ title, message, ok = 'OK', cancel = 'Cancel', bad }) => openSheet(Alert, { title, message, options: [{ label: ok, value: true, go: !bad, bad }, { label: cancel, value: false }] });
 export const alertBox = ({ title, message, ok = 'OK' }) => openSheet(Alert, { title, message, options: [{ label: ok, value: true, go: true }] });
 
-function Choices({ title, options, close }) {
-  return html`<${Sheet} title=${title} auto><div class="list">${options.filter(Boolean).map(o => html`<button type="button" class=${cx('row', o.bad ? 'bad' : 'tint')} onClick=${() => close(o.value)}>${o.label}</button>`)}</div></${Sheet}>`;
+function Choices({ title, options, foot, close }) {
+  return html`<${Sheet} title=${title} auto><div class="list">${options.filter(Boolean).map(o => html`<button type="button" class=${cx('row', o.bad ? 'bad' : 'tint')} onClick=${() => close(o.value)}>${o.label}</button>`)}</div>${foot && html`<p class="sec-f">${foot}</p>`}</${Sheet}>`;
 }
-export const choose = ({ title, options }) => openSheet(Choices, { title, options });
+export const choose = ({ title, options, foot }) => openSheet(Choices, { title, options, foot });
 
 /* A modal dialog covers and disables whatever is outside it, so every sheet has a place for messages too.
    A message shows where it was given; when that sheet closes, on what is under it. */

@@ -7,7 +7,7 @@ import { nowSlot } from './nutrition.js';
 import { startPwa, takeShared } from './pwa.js';
 import { Icon } from './ui.js';
 import { Sheets, Toast, closeSheets, sheetOpen } from './sheet.js';
-import { openAdd, openMeal, openPhoto, openWater, openWelcome, openRecord, openRun, openPulse, warmUp } from './sheets/index.js';
+import { openAdd, openMeal, openPhoto, openWater, openWelcome, openRecord, openRun, openWay, openPulse, warmUp } from './sheets/index.js';
 import { useLive, recover, collect, busy } from './live.js';
 import { KIND, count, far, clock } from './move.js';
 import { unit, lastKind } from './activity.js';
@@ -21,14 +21,14 @@ import { Foods } from './views/foods.js';
 
 const TABS = [['today', 'Today', 'sun-horizon', Today], ['activity', 'Activity', 'person-simple-run', Activity], ['trends', 'Trends', 'chart-bar', Trends], ['foods', 'Foods', 'bowl-food', Foods]];
 
-/* ---------- moving around: #today, #activity, #trends, #foods; #add, #photo, #scan, #water, #run, #walk and #heart for home screen shortcuts; #shared for photos sent from another app ----------
+/* ---------- moving around: #today, #activity, #trends, #foods; #add, #photo, #scan, #water, #run, #walk and #heart for home screen shortcuts; #shared for photos sent from another app; #route=... for a route that somebody sent ----------
    Any website can link to these. They only open a screen: nothing is recorded, sent or saved, and no camera starts, before the person has tapped something here. */
 const spot = {};   // each tab keeps its place
 function route() {
   const h = location.hash.slice(1) || 'today';   // going back to where the app opened
   if (TABS.some(t => t[0] === h)) { if (h !== S.tab) { spot[S.tab] = scrollY; setTab(h); } return false; }
-  const acts = { add: () => openAdd({}), photo: () => openAdd({ way: 'photo' }), scan: () => openAdd({ way: 'scan' }), water: () => openWater({ d: today() }), run: () => openRecord({ kind: 'run' }), walk: () => openRecord({ kind: 'walk' }), heart: () => openPulse({ measure: true }), shared: addShared }, act = Object.hasOwn(acts, h) && acts[h];
-  if (act) { const tab = /run|walk|heart/.test(h) ? 'activity' : 'today'; history.replaceState(null, '', '#' + tab); setTab(tab); act(); }
+  const acts = { add: () => openAdd({}), photo: () => openAdd({ way: 'photo' }), scan: () => openAdd({ way: 'scan' }), water: () => openWater({ d: today() }), run: () => openRecord({ kind: 'run' }), walk: () => openRecord({ kind: 'walk' }), heart: () => openPulse({ measure: true }), shared: addShared, route: () => openWay({ link: '#' + h }) }, name = h.split('=')[0], act = Object.hasOwn(acts, name) && acts[name];
+  if (act) { const tab = /^(run|walk|heart|route)/.test(h) ? 'activity' : 'today'; history.replaceState(null, '', '#' + tab); setTab(tab); act(); }
   return !!act;   // true when the address opened something straight away
 }
 async function addShared() {

@@ -5,6 +5,7 @@
                   'wait'   starts by itself once the person moves
                   'on'     recording; live.st has the numbers, see state() in track.js
      live.trouble 'denied' | 'none' | '' why there is no position
+     live.route   a route to follow, { type, name, pts, m }, see ways.js; kept beside the recording, so that it is still there after a break
      live.motion  'on'  steps are counted from the shaking of the phone; 'denied' it was not allowed; 'ask' it takes a tap; '' not tried, or there is none
 
    In a browser this page listens to the phone's position and counts its steps itself, which only works while it is on screen: the screen is kept on, and every few seconds
@@ -19,9 +20,12 @@ import { timeOf, spell } from './move.js';
 import { clamp } from './util.js';
 import { fromHealth, fromSteps, withBeats } from './health.js';
 
-export const live = { phase: 'off', kind: 'run', indoor: false, goal: null, fix: null, trouble: '', motion: '', st: null, away: 0, awake: null, strap: '' };   // away: seconds the page was out of sight; awake: whether the screen stays on
+export const live = { phase: 'off', kind: 'run', indoor: false, goal: null, route: null, fix: null, trouble: '', motion: '', st: null, away: 0, awake: null, strap: '' };   // away: seconds the page was out of sight; awake: whether the screen stays on
 const watchers = new Set(), tell = () => { for (const f of [...watchers]) f(); };
 export function useLive() { const [, turn] = useState(0); useEffect(() => { const f = () => turn(n => n + 1); watchers.add(f); return () => watchers.delete(f); }, []); return live; }
+const ROUTE = 'ft-route';
+export function follow(route) { live.route = route || null; try { route ? localStorage.setItem(ROUTE, JSON.stringify(route)) : localStorage.removeItem(ROUTE); } catch {} tell(); }
+const followed = () => { try { const r = JSON.parse(localStorage.getItem(ROUTE)); if (Array.isArray(r?.pts)) live.route = r; } catch {} };
 export const busy = () => live.phase === 'on' || live.phase === 'wait';
 
 const IDLE = 15 * 60, MOVES = { run: 1.2, walk: .7 };   // seconds of standing after which a recording ends by itself; m/s that count as setting off
@@ -163,7 +167,7 @@ const app = phone && {
 const now = app || web;
 export const ready = kind => { if (kind) live.kind = kind; return now.ready(); };
 export const change = patch => { Object.assign(live, patch); if (live.phase === 'ready' && 'indoor' in patch) app ? app.ready() : patch.indoor ? unlook() : look(); tell(); };
-export const arm = () => now.arm(), begin = () => now.begin(), pause = () => now.pause(), resume = () => now.resume(), drop = () => now.drop(), recover = () => now.recover();
-let ending = null; export const finish = at => ending ||= now.finish(at).finally(() => { ending = null; });
+export const arm = () => now.arm(), begin = () => now.begin(), pause = () => now.pause(), resume = () => now.resume(), drop = () => now.drop(), recover = async () => { const going = await now.recover(); going ? followed() : follow(null); return going; };
+let ending = null; export const finish = at => ending ||= now.finish(at).finally(() => { ending = null; follow(null); });
 /* a heart rate from a strap */
 export const beat = bpm => { if (engine && live.phase === 'on') act(['h', Date.now(), bpm]); };

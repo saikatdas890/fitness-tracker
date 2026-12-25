@@ -5,7 +5,7 @@ import { Section, Row, Seg, TextRow, Icon } from '../ui.js';
 import { Sheet, Done, choose } from '../sheet.js';
 import { toast } from '../notify.js';
 import { today, nice, fmt, cx, clamp } from '../util.js';
-import { unpack, energy, UNITS, thin } from '../track.js';
+import { unpack, energy, UNITS, thin, onSketch } from '../track.js';
 import { KIND, far, pace, paceOf, spell, clock, titleOf, timeOf, heldBy, maxHr, zones, ZONES, along, splitsOf } from '../move.js';
 import { unit, shortDay, Stats, statsOf, Route } from '../activity.js';
 import { Figure, Trace } from '../charts.js';
@@ -17,14 +17,15 @@ import { openEditRun, openMap, openPulse } from './index.js';
 /* ---------- the map ---------- */
 const isDark = () => getComputedStyle(document.documentElement).colorScheme === 'dark' || (S.prof.theme !== 'light' && document.documentElement.dataset.look !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 const By = () => html`<p class="map-by">© <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>`;
-/* The drawing shows at once, and also when there is no connection. The map comes over it once it is there. */
-function MapBox({ run, rows, still }) {
-  const box = useRef(), [there, setThere] = useState(false);
+/* The drawing shows at once, and also when there is no connection. The map comes over it once it is there. me: where the person is, [lat, lng] */
+export function MapBox({ run, rows, still, me }) {
+  const box = useRef(), view = useRef(), [there, setThere] = useState(false), at = useMemo(() => me && rows?.length ? onSketch(rows) : null, [rows, !me]);
   useEffect(() => {
-    if (S.prof.map === 0 || !rows?.length) return; let view = null, gone = false;
-    import('../map.js').then(m => m.drawMap(box.current, { rows, dark: isDark(), still })).then(v => { if (gone) return v.remove(); view = v; setThere(true); }).catch(e => console.warn('No map:', e.message)); return () => { gone = true; view?.remove(); };
+    if (S.prof.map === 0 || !rows?.length) return; let gone = false;
+    import('../map.js').then(m => m.drawMap(box.current, { rows, dark: isDark(), still })).then(v => { if (gone) return v.remove(); view.current = v; setThere(true); }).catch(e => console.warn('No map:', e.message)); return () => { gone = true; view.current?.remove(); view.current = null; };
   }, [rows]);
-  return html`<div class=${cx('map-box', still && 'still', there && 'there')}><${Route} line=${run.line} size=${100} width=${2.6} label=${still ? undefined : 'The route'} /><div class="map-view" ref=${box}></div>${there && html`<${By} />`}</div>`;
+  useEffect(() => { if (there && me) view.current?.me(me); }, [there, me?.[0], me?.[1]]);
+  return html`<div class=${cx('map-box', still && 'still', there && 'there')}><${Route} line=${run.line} size=${100} width=${2.6} label=${still ? undefined : 'The route'} me=${at && at([0, ...me]).map(v => clamp(v, -8, 108))} /><div class="map-view" ref=${box}></div>${there && html`<${By} />`}</div>`;
 }
 export function MapSheet({ run, rows }) { return html`<${Sheet} class="map-sheet" title=${titleOf(run)} left=${null} right=${html`<${Done} />`}><${MapBox} run=${run} rows=${rows} /></${Sheet}>`; }
 
@@ -67,6 +68,7 @@ export function RunSheet({ run: first, fresh, close }) {
   const end = rows?.at(-1)?.[4] || 0, lines = useMemo(() => rows ? { pace: along(rows, 'pace'), alt: along(rows, 'alt'), hr: along(rows, 'hr') } : {}, [rows]), splits = useMemo(() => splitsOf(run, rows, u), [run, rows, u]), secs = useMemo(() => rows && max ? zones(rows, max) : [], [rows, max]);
   const share = async () => { try { await giveFile({ name: `${titleOf(run)}.png`.replace(/[^\p{L}\d ._-]+/gu, ''), data: await picture(run, rows || []), type: 'image/png' }, { share: true }); } catch { toast('The picture could not be shared.'); } };
   const gpx = async () => { const { toGpx } = await import('../gpx.js'); await giveFile({ name: `${run.d}-${titleOf(run).toLowerCase().replace(/[^\p{L}\d]+/gu, '-')}.gpx`, data: toGpx(run, titleOf(run), rows), type: 'application/gpx+xml' }); };
+  const way = async () => { const [{ shareWay }, { lineOf }] = await Promise.all([import('./routes.js'), import('../ways.js')]), line = lineOf(rows); if (line) await shareWay({ ...run, pts: line.pts }); };
   const remove = async () => { if (await choose({ title: `Delete this ${KIND[run.type].one}?`, options: [{ label: 'Delete', value: 1, bad: true }] })) { close(); removeRun(run); } };
   const alt = lines.alt?.map(p => p[1]) || [], hasMap = !!run.line, how = { gps: 'Outdoors', indoor: 'Measured by your steps', auto: 'Recorded by itself', health: 'From Apple Health', file: 'From a file', typed: 'Added by hand' }[run.src];
   return html`<${Sheet} title=${KIND[run.type].Name} left=${html`<button type="button" class="text-btn" onClick=${() => openEditRun({ run })}>Edit</button>`} right=${html`<${Done} />`}>
@@ -84,7 +86,7 @@ export function RunSheet({ run: first, fresh, close }) {
       ${lines.alt?.length > 4 && html`<${Along} name="Height" points=${lines.alt} end=${end} u=${u} least=${20} hue="height" big=${v => fmt(v, 0)} unitName="m" line=${{ big: fmt(run.up || 0, 0), unit: 'm of climb', line: `From ${fmt(Math.min(...alt), 0)} to ${fmt(Math.max(...alt), 0)} m` }} />`}
       ${lines.hr?.length > 4 && html`<${Along} name="Heart rate" points=${lines.hr} end=${end} u=${u} least=${20} hue="heart" big=${v => fmt(v, 0)} unitName="bpm" line=${{ big: run.hr, unit: 'bpm on average', line: run.hrMax ? `Highest ${run.hrMax}` : '' }} />`}</div>
     ${secs.some(Boolean) && html`<${Zones} secs=${secs} max=${max} />`}
-    ${rows && html`<${Section}><div class="list"><${Row} class="tint" title="Share a picture" onClick=${share} />${rows.some(r => r[1]) && html`<${Row} class="tint" title="Export as GPX" sub="For Strava and other apps" onClick=${gpx} />`}<${Row} class="bad" title="Delete" onClick=${remove} /></div></${Section}>`}
+    ${rows && html`<${Section}><div class="list"><${Row} class="tint" title="Share a picture" onClick=${share} />${rows.some(r => r[1]) && html`<${Row} class="tint" title="Share as a route" sub="A link, so that others can run or walk it too" onClick=${way} /><${Row} class="tint" title="Export as GPX" sub="For Strava and other apps" onClick=${gpx} />`}<${Row} class="bad" title="Delete" onClick=${remove} /></div></${Section}>`}
   </${Sheet}>`;
 }
 

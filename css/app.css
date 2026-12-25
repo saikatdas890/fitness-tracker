@@ -286,7 +286,7 @@ h1:focus-visible, .sheet-bar h2:focus-visible, .sheet-bar span:focus-visible { o
 .alert { margin: auto; width: 290px; background: var(--raised); border-radius: var(--r4); padding: 22px 16px 16px; text-align: center; animation: pop-in .22s var(--ease); }
 .alert::backdrop { background: rgb(0 0 0 / .32); animation: fade-in .2s; }
 .alert h2 { font-size: 1.0625rem; }
-.alert p { margin: 6px 6px 18px; font-size: .9375rem; line-height: 1.35; color: var(--ink2); }
+.alert p { margin: 6px 6px 18px; font-size: .9375rem; line-height: 1.35; color: var(--ink2); overflow-wrap: anywhere; max-height: 50vh; overflow-y: auto; }
 .alert .acts { display: grid; gap: 8px; }
 .alert .btn { min-height: 46px; }
 @keyframes pop-in { from { transform: scale(1.06); opacity: 0; } }

@@ -9,7 +9,7 @@ const files = {
   photo: () => import('./photo.js'), reading: () => import('./reading.js'),
   myfood: () => import('./myfood.js'), recipe: () => import('./recipe.js'), scan: () => import('./scan.js'),
   body: () => import('./body.js'), calendar: () => import('./calendar.js'), settings: () => import('./settings.js'), data: () => import('./data.js'), welcome: () => import('./welcome.js'),
-  nutrient: () => import('./nutrient.js'), record: () => import('./record.js'), run: () => import('./run.js'), moves: () => import('./moves.js'), pulse: () => import('./pulse.js'), moveset: () => import('./moveset.js')
+  nutrient: () => import('./nutrient.js'), record: () => import('./record.js'), run: () => import('./run.js'), moves: () => import('./moves.js'), pulse: () => import('./pulse.js'), moveset: () => import('./moveset.js'), routes: () => import('./routes.js')
 };
 const open = (file, name) => async props => {
   let part; try { part = await files[file](); } catch (e) { console.error(e); toast('That part of the app could not be loaded. Check your connection.', 'Retry', () => open(file, name)(props)); return; }
@@ -46,4 +46,6 @@ export const pickFiles = () => files.moves().then(m => m.pick());   // activity 
 const pulse = open('pulse', 'PulseSheet');
 export const openPulse = (props = {}) => props.measure ? withCamera(pulse, openLens)(props) : pulse(props);   // { measure?, how?: 'rest' | 'after' }
 export const openMoveSettings = open('moveset', 'MoveSettingsSheet');
+export const openRoutes = open('routes', 'RoutesSheet');       // { kind?, pick? }  routes near you  -> the one to follow, when pick is true
+export const openWay = open('routes', 'WaySheet');             // { route } or { link: text }  one route on the map  -> it, once it is to be followed
 export const warmUp = () => Promise.allSettled(Object.values(files).map(f => f()));
