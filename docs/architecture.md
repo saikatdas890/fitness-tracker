@@ -1,11 +1,11 @@
 # Architecture and use cases
 
-One set of screens, two versions. The web app runs in a browser. The iPhone app shows the same files in a web view and adds what a browser can't do, such as recording with the phone locked. There is no server of its own and no account: records stay on the phone.
+A web app that runs in the browser of a phone. There is no server of its own and no account: records stay on the phone.
 
 ```mermaid
 flowchart LR
   subgraph phone[On the phone]
-    subgraph web[Web app, the same files in both versions]
+    subgraph web[Web app]
       screens[Four tabs and the sheets on top<br>js/views, js/sheets]
       move[Runs and walks<br>live, track, steps, gpx, map, pulse]
       eat[Meals<br>foods, typed, plate, ideas, pack, reader]
@@ -13,12 +13,6 @@ flowchart LR
       ways[Map graph<br>ways]
       sums[Targets and trends<br>nutrition, insights]
       store[What is on screen, and the checks on every record<br>store, model]
-    end
-    subgraph ios[iPhone app, in Swift]
-      bridge[Bridge]
-      recorder[Recorder, AutoRecorder, Engine]
-      around[Health, Strap, LiveCard, Voice]
-      vault[Store and Vault]
     end
     db[(IndexedDB)]
   end
@@ -29,8 +23,6 @@ flowchart LR
   eat --> food
   move --> ways
   move & eat & sums --> store --> db
-  move <-->|begin, pause, finish / live numbers| bridge
-  bridge --> recorder & around & vault
   move -->|area on the map| maps
   eat -->|photo or words, a short food list| ai
   eat -->|number on the pack| packs
@@ -39,9 +31,9 @@ flowchart LR
 
 ## What holds it together
 
-- `js/store.js` is the only way to change a record, and `js/model.js` checks each one on the way in. Backups, files and the iPhone app go through the same checks.
-- `js/track.js` turns positions into a run. The iPhone app runs the same file while the phone is locked, so both versions give the same distance.
-- `js/phone.js` and `ios/App/Bridge.swift` exchange messages by name. `node tools/graph.mjs begin` shows both ends of one.
+- `js/store.js` is the only way to change a record, and `js/model.js` checks each one on the way in. Backups and files go through the same checks.
+- `js/track.js` turns positions into a run. It loads no other file, so programs other than a browser can run it too.
+- `js/phone.js` is the way to an app that shows this page inside it and can do more than a browser, such as recording with the phone locked. In a browser there is none, and whatever needs one is left out.
 - `js/sheets/index.js` loads a sheet the first time it is opened.
 - `sw.js` keeps the files for offline use. `tools/build_sw.mjs` writes it, and phones only get a change once it has run.
 - Three services are asked, each for one thing and only when it is needed. The page's security policy refuses any other.
@@ -49,18 +41,14 @@ flowchart LR
 
 ## Use cases
 
-A star marks what only the iPhone app can do.
-
 ```mermaid
 flowchart LR
   you((You))
   subgraph move[Move]
     m1([Record a run or a walk])
-    m2([Have walks record themselves *])
     m3([See route, splits and zones])
     m4([Measure your heart rate])
     m5([Bring in and send on activity files])
-    m6([Bring in what a watch recorded *])
     m7([Find a route near you, and follow it])
     m8([Send a route to somebody])
   end
@@ -78,12 +66,11 @@ flowchart LR
     b3([Set your targets])
     b4([Back up and restore])
   end
-  you --- m1 & m2 & m3 & m4 & m5 & m6 & m7 & m8
+  you --- m1 & m3 & m4 & m5 & m7 & m8
   you --- e1 & e2 & e3 & e4 & e5 & e6
   you --- b1 & b2 & b3 & b4
   m3 --- maps[OpenFreeMap]
   m4 --- camera[Camera]
-  m6 --- health[Apple Health]
   m7 & m8 --- other[Somebody else, by link]
   e2 --- packs[Open Food Facts]
   e3 --- ai[Gemini or Claude, if you choose them]

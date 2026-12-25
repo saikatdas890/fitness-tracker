@@ -4,7 +4,7 @@ Runs, walks, heart rate and Indian meals in one place. It opens at <https://saik
 
 <p><img src="screenshots/activity-light.png" width="210" alt="Activity: this week's distance, starting a run or a walk, heart rate and steps"> <img src="screenshots/run-light.png" width="210" alt="One run with its route, numbers and splits"> <img src="screenshots/routes-light.png" width="210" alt="Routes near you: rounds of a chosen length, new ones among them"> <img src="screenshots/today-light.png" width="210" alt="Today: calories left, with those burned in activity added, and meals"></p>
 
-There are two versions with the same screens and the same code: a web app, and an [iPhone app](ios/README.md) that also records with the phone locked. Neither needs an account or a server.
+It is a web app for the phone, and needs no account and no server.
 
 It grew out of [Calorie Tracker](https://github.com/saikatdas890/calorie-tracker), which stays as it is.
 
@@ -23,20 +23,11 @@ It grew out of [Calorie Tracker](https://github.com/saikatdas890/calorie-tracker
 - Adds what you burned to the day's calories, and compares meals with the ICMR-NIN 2020 allowances
 - Logs water and weight, and shows how a week, a month or three months went
 
-## What each version can do
+## What it can't do
 
-| | Web app | iPhone app |
-| --- | --- | --- |
-| Record with the screen on | Yes | Yes |
-| Record with the phone locked | No, browsers can't | Yes |
-| Notice a walk or run without being opened | No | Yes, if you allow location always |
-| Heart rate from the camera | Yes | Yes |
-| Heart rate from a Bluetooth strap or band | No | Yes |
-| Apple Watch and Apple Health | No | Yes |
-| Steps of the day | No | Yes |
-| Meals, photos, barcodes, offline use | Yes | Yes |
+A browser gives an app less than a phone could. So this one can't record while the phone is locked, notice a walk that nobody started, count the steps of a whole day, or read a watch or a heart rate strap.
 
-## Put the web app on your phone
+## Put it on your phone
 
 - **iPhone:** open the site in Safari, tap **Share**, then **Add to Home Screen**. The app on the Home Screen keeps its own data, apart from Safari.
 - **Android:** open the site in Chrome, then **Settings > Install the app** in the app.
@@ -53,14 +44,14 @@ While it records, keep it on screen. It stops the screen from turning off by its
 
 - **Distance** combines the positions of the phone with the speed it measures from the satellites. In simulated runs it was within 1% under an open sky and within 2% between tall buildings. Real streets can be worse.
 - **Where the position is weak**, distance comes from your steps, and the position takes over again when it is good. The step counter was checked with recordings from the phones of real people: it found 99% of the steps of 24 people who walked and jogged with an iPhone in the pocket, and none while they sat or stood. How long a step is differs from person to person, so at first the distance can be off by 10% or more. After a few hundred metres outdoors the app knows your own steps, and uses that.
-- **Indoors** uses steps only. In the iPhone app the numbers wait while the phone is locked, and catch up when you open it.
+- **Indoors** uses steps only.
 - **Calories** follow the ACSM equations for walking and running, corrected for slopes, and leave out what your body burns at rest.
 - **Heart rate from the camera** looks for the beat in the colour of a fingertip. It shows a number only when several looks agree, and none when the camera sends fewer than about 12 pictures a second: heartbeats would get lost between them. It was checked with recordings from a phone's camera of 18 people whose heart was measured with an ECG at the same time. Where the signal was clear, half of the numbers were within 1.3 beats a minute of it, and nine out of ten within 4. When the finger moves or sits badly it mostly gives no number, and one in six that it does give is wrong. It is an estimate for your own interest, not a medical reading.
 - **Zones** use a highest heart rate of 208 minus 0.7 times your age, unless you set your own.
 
 ## Where your data is kept
 
-What you record stays in this browser, or in the iPhone app, on this device. It does not sync, and clearing the browser's data for the site deletes it.
+What you record stays in this browser, on this device. It does not sync, and clearing the browser's data for the site deletes it.
 
 These things leave the device: photos and descriptions of meals, if you choose Gemini or Claude to read them; the number on a pack, which is looked up at Open Food Facts; and requests for map pictures, from which OpenFreeMap can tell which area you look at. Maps can be turned off.
 
@@ -108,7 +99,7 @@ Choose who reads them in the app under **Settings > Photo reading**.
 
 Google or Anthropic gets the photo or your words, and a list of common foods to choose from. The list is the same for everybody apart from foods that your words can mean. What you logged before is never part of it.
 
-Keys are encrypted on the device and sent only to the company they belong to. In the browser the lock for them can't be copied out, and in the iPhone app they are in the Keychain. They are never part of a backup. Never commit a key to this repository. All GitHub Pages sites under one username share a web address, so a page there that someone tampered with could still use a stored key. Use a separate key, and give a paid one a low spending limit.
+Keys are encrypted on the device and sent only to the company they belong to. The lock for them can't be copied out of the browser. They are never part of a backup. Never commit a key to this repository. All GitHub Pages sites under one username share a web address, so a page there that someone tampered with could still use a stored key. Use a separate key, and give a paid one a low spending limit.
 
 The reader on the device is described in the [Calorie Tracker readme](https://github.com/saikatdas890/calorie-tracker#how-well-the-on-device-reader-does).
 
@@ -130,8 +121,8 @@ The reader on the device is described in the [Calorie Tracker readme](https://gi
 | `index.html`, `css/`, `fonts/` | The page, its styles and the font |
 | `js/app.js` | Starts the app and draws the tabs |
 | `js/views/`, `js/sheets/` | The four tabs, and everything that opens on top of them |
-| `js/track.js` | Turns positions into a run: distance, pace, stops, climb, splits, calories. Also runs inside the iPhone app |
-| `js/live.js`, `js/steps.js`, `js/phone.js` | The recording in progress, counting steps, and the bridge to the iPhone app |
+| `js/track.js` | Turns positions into a run: distance, pace, stops, climb, splits, calories. |
+| `js/live.js`, `js/steps.js`, `js/phone.js` | The recording in progress, counting steps, and the way to an app around this page, if there is one |
 | `js/pulse.js`, `js/lens.js` | Heart rate from the colour of a fingertip, and opening the camera for it |
 | `js/trust.js` | The only place from which programs, workers and XML may come |
 | `js/move.js`, `js/map.js`, `js/gpx.js` | Words and numbers about activities, the map, activity files |
@@ -143,7 +134,6 @@ The reader on the device is described in the [Calorie Tracker readme](https://gi
 | `vision-worker.js`, `vision/`, `scan-worker.js`, `vendor/` | The photo reader, the barcode reader and the map program |
 | `js/pwa.js`, `sw.js`, `manifest.webmanifest` | Installing, offline use, updates and shared photos |
 | `foods.json` | Nutrition per 100 g |
-| `ios/` | The iPhone app |
 | `tests/` | Tests for the parts without a screen |
 | `docs/` | How the app is built and why, with diagrams |
 | `tools/graph.mjs`, `CLAUDE.md` | Finds its way in this code: `node tools/graph.mjs saveRun` shows where something is and what uses it |

@@ -1,6 +1,6 @@
 # Fitness Tracker
 
-A static web app (Preact, no build step): `index.html`, `js/`, `css/`. The iPhone app in `ios/` shows the same files in a web view. How it fits together: `docs/architecture.md`.
+A static web app (Preact, no build step): `index.html`, `js/`, `css/`. How it fits together: `docs/architecture.md`.
 
 ## Find things with the graph instead of opening files
 
@@ -9,7 +9,7 @@ A static web app (Preact, no build step): `index.html`, `js/`, `css/`. The iPhon
     node tools/graph.mjs store.js           what is in a file, without its code
     node tools/graph.mjs "heart rate"       search, also in the words on screen
 
-It also takes messages to the iPhone app (`begin`), saved keys (`ft-look`), styles (`.strip`), and several questions at once. It reads the code each time, so it is never out of date. Before an edit, read only the lines it names. Read a whole file only to change most of it.
+It also takes saved keys (`ft-look`), styles (`.strip`), and several questions at once. It reads the code each time, so it is never out of date. Before an edit, read only the lines it names. Read a whole file only to change most of it.
 
 Never print `vendor/`, `js/vendor/`, `js/icons.js`, `foods.json` or `vision/`.
 

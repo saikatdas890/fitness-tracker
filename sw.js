@@ -69,7 +69,7 @@ async function receive(request) {
 }
 
 /* written by tools/build_sw.mjs, do not edit */
-const VERSION = 'ae287ebd36';
+const VERSION = '3f30339a4c';
 const FILES = {
   'css/activity.css': 'FmSLzQdEiq0kUAbDNRKDqM34OzGqcXr4+FTnzCc4ZZI=',
   'css/add.css': 'lXi02QdIesrjRrxUdjUxefqU/b/oojDsWbd9szCJdBc=',
@@ -102,7 +102,7 @@ const FILES = {
   'js/foods.js': 'roe3Le4bcfCz8q8+mCc6GyPAkizn5bJox79WP/JglTs=',
   'js/give.js': 'ZfybMF1+Y/S69hV38+uPj9jV6D3fCd8P1O6ELyBhkps=',
   'js/gpx.js': 'USdxcndE3cd32UuDRkTI1JMCSJA8IjrEYwu/25D4uwI=',
-  'js/health.js': 'dsEcLwQunZcCVrxFFQHVTjYxTiz59O4TKmrBqNmRo/w=',
+  'js/health.js': '5Xu8WniaEkaBtMal6jmTmK5c0dd+ywn4R8mPVWwPtvM=',
   'js/icons.js': 'DY6NL6LlaubdjfGo0B4mnXnV6DBv8o9yTDyqeoENV18=',
   'js/ideas.js': 'YfVvpUhJQO5XeEnyUPLN/58shz7b9ykiDpqG16jYF8E=',
   'js/insights.js': 'W//1VNgfU9LN4zKJQig1UrajpvIPEpifAynXSE/n27M=',
@@ -115,7 +115,7 @@ const FILES = {
   'js/notify.js': 'XKP0iq0boFIlPIRSf4XdURinMcR11eOgnwD7y4ZKHEE=',
   'js/nutrition.js': 'UR5xlJ6xNC10PmwlMSDE5bCs9pnEF6ZMw11+F4m6e/k=',
   'js/pack.js': 'dU3RS+GFDSvVu004kR8UfnqMGLQXaxDjPhM7Rdl+nhc=',
-  'js/phone.js': '04qggSYVxEu/sii7xPgg1w85gSVkGwsXMjk2W1azv0Y=',
+  'js/phone.js': 'eQab+Cz/MpBjlWjzxiMiRwcJtv7YN7jWDS8+LU6E1r4=',
   'js/plate.js': 'hhDCdgHC0Wz1GgOg4iCwNiITRHk9YE01TeHVMGJ/75E=',
   'js/pulse.js': 'ltLPWXWFKXgofOLm1q10sivQgDhNplFBCZAwDZEs6zs=',
   'js/pwa.js': 'hDSP2MxRNSb4Pks+R/W4Z1C0VHe6NrPhdiwAT2ts4Fo=',
