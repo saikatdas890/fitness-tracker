@@ -50,7 +50,7 @@ export function AddSheet({ slot: first, d = today(), way, close }) {
   const [slot, setSlot] = useState(() => first || openSlot(d, nowSlot())), [q, setQ] = useState(''), [tab, setTab] = useState('recent');
   const [tray, setTray] = useState(NONE), [open, setOpen] = useState(false), file = useRef(), box = useRef(), one = useOnce();
   const { last, likely, own } = useHabits(), items = tray.rows.map(r => r.it);
-  const beside = useMemo(() => items.length ? goesWith([...items, ...dayMeals(d).filter(m => m.slot === slot).flatMap(m => m.items)], { own, last, diet: S.prof.diet }) : [], [tray.rows, own, slot, d]);
+  const beside = useMemo(() => items.length ? goesWith([...items, ...dayMeals(d).filter(m => m.slot === slot).flatMap(m => m.items)], { slot, own, last, diet: S.prof.diet }) : [], [tray.rows, own, slot, d]);
   const times = from => tray.rows.find(r => r.from === from)?.times || 0;
 
   /* ---------- collecting ---------- */

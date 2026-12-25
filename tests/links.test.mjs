@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { F, byCode, everyday, isRaw, itemOf, loadFoods, setCustomFoods, short } from '../js/foods.js';
+import { CATS, F, POPULAR, byCode, everyday, isRaw, itemOf, loadFoods, setCustomFoods, short } from '../js/foods.js';
 import { PLATES, alike, goesWith, named, shortlist, together } from '../js/links.js';
 import { lowIn } from '../js/insights.js';
-import { MIC, at, targets } from '../js/nutrition.js';
+import { MIC, SLOTS, at, targets } from '../js/nutrition.js';
 import { UNNAMED, habits } from '../js/plate.js';
 import { mealOf, offered, prompt } from '../js/reader.js';
 
@@ -15,27 +15,46 @@ const day = 864e5, meal = (n, slot, ...items) => ({ d: `2026-01-${String(30 - n)
 const known = meals => ({ last: habits(meals).last, own: together(meals) });
 
 test('typical plates are made of foods on the list', () => {
-  for (const plate of PLATES) {
-    const [these, those, more] = plate.split(': '); assert.ok(those && !more, plate);
-    for (const name of [...these.split(', '), ...those.split(', ')]) { const f = named(name); assert.ok(f, `${name} is not on the food list`); assert.ok(!isRaw(f) || ['Ghee', 'Butter', 'Jaggery', 'Peanut butter', 'Apple jam'].includes(name), `${name} is an ingredient`); }
+  for (const [time, plates] of Object.entries(PLATES)) {
+    const kinds = plates.filter(p => p[0] === '(').map(p => p.split(')')[0].slice(1)); assert.deepEqual(kinds.sort(), CATS.map(c => c[0]).sort(), `${time}: each kind of food once`);
+    for (const plate of plates) {
+      const [these, those, more] = plate.split(': '); assert.ok(those && !more, plate);
+      for (const name of [...these[0] === '(' ? [] : these.split(', '), ...those.split(', ')]) { if (name === 'plain') continue; const f = named(name); assert.ok(f, `${name} is not on the food list`); assert.ok(!isRaw(f) || ['Ghee', 'Butter', 'Jaggery', 'Peanut butter', 'Apple jam'].includes(name), `${name} is an ingredient`); }
+    }
   }
 });
 test('typical plates help whoever has not logged much', () => {
-  assert.deepEqual(names(goesWith([item('Idli')])), ['Sambar', 'Coconut chutney', 'Tomato chutney', 'Filter coffee']); assert.deepEqual(names(goesWith([item('Idli'), item('Sambar')])), ['Coconut chutney', 'Tomato chutney', 'Filter coffee']);
-  assert.deepEqual(goesWith([]), []); assert.deepEqual(goesWith([item('Cola')]), []); assert.equal(goesWith([item('Chapati')], { n: 2 }).length, 2);
+  assert.deepEqual(names(goesWith([item('Idli')])), ['Sambar', 'Coconut chutney', 'Tomato chutney', 'Filter coffee']); assert.deepEqual(names(goesWith([item('Idli'), item('Sambar')])).slice(0, 3), ['Coconut chutney', 'Tomato chutney', 'Filter coffee']);
+  assert.deepEqual(goesWith([]), []); assert.deepEqual(goesWith([{ n: UNNAMED, g: 100, src: 'me', v: F[0].v }]), []); assert.equal(goesWith([item('Chapati')], { n: 2 }).length, 2);
   const thali = names(goesWith([item('Chapati'), item('Mixed dal')], { n: 20 })); assert.ok(thali.includes('Curd, plain') && !thali.includes('Boiled rice') && !thali.includes('Dal tadka'), 'one kind of bread or rice and one dal are enough');
   for (const f of everyday()) for (const i of goesWith([itemOf(f)], { n: 50 })) { const g = byCode.get(i.code); assert.ok(g.diet <= f.diet && g !== f && i.g > 0, `${short(f.n)}: ${short(g.n)}`); }
   assert.ok(names(goesWith([item('Boiled rice')], { last: new Map([['ASC240', item('Chicken curry')]]), n: 50 })).includes('Fish curry')); assert.ok(goesWith([item('Boiled rice')], { last: new Map([['ASC240', item('Chicken curry')]]), diet: 'veg', n: 50 }).every(i => byCode.get(i.code).diet === 0));
 });
+/* The first version only helped at dinner: breakfasts and snacks had few plates, and a food that was eaten often stopped offering anything */
+test('there is something to go with every food at every meal, and it fits the time of day', () => {
+  for (const slot of SLOTS) for (const f of new Set([...POPULAR[slot].map(c => byCode.get(c)), ...everyday()])) assert.ok(goesWith([itemOf(f)], { slot }).length >= 2, `${slot}: ${short(f.n)}`);
+  const of = (name, slot) => names(goesWith([item(name)], { slot })); assert.deepEqual(of('Hot tea', 'Breakfast').slice(0, 2), ['Poha', 'White bread']); assert.deepEqual(of('Hot tea', 'Snack').slice(0, 2), ['Glucose biscuits', 'Namkeen mixture']);
+  assert.equal(of('Chapati', 'Breakfast')[0], 'Potato curry'); assert.equal(of('Chapati', 'Lunch')[0], 'Mixed dal'); assert.deepEqual(of('Chapati', 'Lunch'), of('Chapati', 'Dinner')); assert.equal(of('Curd', 'Breakfast')[0], 'Potato parantha'); assert.equal(of('Curd', 'Dinner')[0], 'Boiled rice'); assert.ok(!of('Hot tea', 'Breakfast').includes('Potato samosa'));
+});
+test('whoever eats the same every day is still offered something, at every meal', () => {
+  const same = Array.from({ length: 14 }, (_, n) => [meal(n + 1, 'Breakfast', item('Hot tea'), ...n % 3 ? [] : [item('Poha')]), meal(n + 1, 'Lunch', item(n % 2 ? 'Chapati' : 'Boiled rice')), meal(n + 1, 'Snack', item('Hot tea')), meal(n + 1, 'Dinner', item('Chapati'), item(n % 2 ? 'Mixed dal' : 'Spinach paneer'))]).flat(), me = known(same), of = (name, slot) => names(goesWith([item(name)], { ...me, slot }));
+  for (const [name, slot] of [['Hot tea', 'Breakfast'], ['Chapati', 'Lunch'], ['Boiled rice', 'Lunch'], ['Hot tea', 'Snack'], ['Chapati', 'Dinner']]) assert.equal(of(name, slot).length, 4, `${slot}: ${name}`);
+  assert.equal(of('Hot tea', 'Breakfast')[0], 'Poha', 'their own breakfast'); assert.equal(of('Hot tea', 'Snack')[0], 'Glucose biscuits', 'tea has been a snack fourteen times and never came with poha, but over all meals it did too seldom to say so'); assert.deepEqual(of('Chapati', 'Dinner').slice(0, 2).sort(), ['Mixed dal', 'Spinach paneer']);
+});
+test('a habit of this meal comes before one of another meal', () => {
+  const me = known([1, 2, 3].flatMap(n => [meal(n, 'Breakfast', item('Banana'), item('Oatmeal Porridge')), meal(n, 'Snack', item('Banana'), item('Peanut butter'))])), of = slot => names(goesWith([item('Banana')], { ...me, slot })).slice(0, 2);
+  assert.deepEqual(of('Breakfast'), ['Oatmeal Porridge', 'Peanut butter']); assert.deepEqual(of('Snack'), ['Peanut butter', 'Oatmeal Porridge']); assert.deepEqual(of('Dinner').sort(), ['Oatmeal Porridge', 'Peanut butter']);
+});
 test('what somebody eats together comes first, in their usual amount', () => {
   const chutney = item('Peanut chutney', 3), meals = [1, 2, 3].flatMap(n => [meal(n, 'Breakfast', item('Idli')), meal(n, 'Breakfast', chutney)]);   // one meal, logged in two parts
   const [first, second] = goesWith([item('Idli')], known(meals)); assert.equal(first.code, chutney.code); assert.equal(first.g, chutney.g); assert.equal(short(second.n), 'Sambar');
-  assert.deepEqual(names(goesWith([item('Idli')], known([...meals, ...[4, 5].map(n => meal(n, 'Breakfast', item('Idli'), chutney))]))), ['Peanut chutney'], 'five times, and it is known what goes with it');
+  assert.deepEqual(names(goesWith([item('Idli')], known([...meals, ...[4, 5, 6, 7].map(n => meal(n, 'Breakfast', item('Idli'), chutney))]))).slice(0, 2), ['Peanut chutney', 'Sambar'], 'typical plates go on filling up, however often it was eaten');
   assert.equal(short(goesWith([item('Idli')], known([meal(1, 'Breakfast', item('Idli'), item('Banana'))]))[0].n), 'Sambar', 'once is no habit'); assert.equal(short(goesWith([item('Idli')], known([1, 2].flatMap(n => [meal(n, 'Breakfast', item('Idli')), meal(n, 'Dinner', item('Banana'))])))[0].n), 'Sambar', 'another meal of the same day does not count');
   const guess = { n: 'Aunt’s podi', g: 10, src: 'ai', v: F[0].v.map(() => 1) }, plain = { n: UNNAMED, g: 100, src: 'me', v: F[0].v.map(() => 0) };
-  assert.deepEqual(names(goesWith([item('Idli')], known([1, 2, 3, 4, 5].map(n => meal(n, 'Breakfast', item('Idli'), guess, plain))))), ['Aunt’s podi'], 'estimates count too, plain calories do not');
+  assert.deepEqual(names(goesWith([item('Idli')], { ...known([1, 2, 3, 4, 5].map(n => meal(n, 'Breakfast', item('Idli'), guess, plain))), n: 50 })).filter(n => n === 'Aunt’s podi' || n === UNNAMED), ['Aunt’s podi'], 'estimates count too, plain calories do not');
   const old = known([1, 2, 3, 4, 5].map(n => meal(n, 'Lunch', item('Boiled rice'), item('Chicken curry'), guess)));
-  assert.deepEqual(names(goesWith([item('Boiled rice')], old)).sort(), ['Aunt’s podi', 'Chicken curry']); assert.deepEqual(names(goesWith([item('Boiled rice')], { ...old, diet: 'veg' })), ['Aunt’s podi'], 'who eats vegetarian now is not offered the meat of before, and keeps their own foods');
+  assert.deepEqual(names(goesWith([item('Boiled rice')], old)).slice(0, 2).sort(), ['Aunt’s podi', 'Chicken curry']); const now = goesWith([item('Boiled rice')], { ...old, diet: 'veg', n: 50 }); assert.equal(now[0].n, 'Aunt’s podi'); assert.ok(now.every(i => !byCode.get(i.code)?.diet), 'who eats vegetarian now is not offered the meat of before, and keeps their own foods');
+  const own_ = (n, slot) => names(goesWith([{ ...guess, n }], { slot })); assert.deepEqual(own_('Zucchini surprise', 'Lunch'), []); assert.equal(own_('Mum’s dal', 'Lunch')[0], 'Boiled rice'); assert.equal(own_('Britannia brown bread', 'Breakfast')[0], 'Butter', 'an own dish goes with what its last words go with');
   const { own } = known(Array.from({ length: 40 }, (_, n) => ({ ...meal(1, 'Lunch', item('Boiled rice'), item(n < 20 ? 'Sambar' : 'Mixed dal')), d: 'x' + n, t: -n * day }))); assert.equal(own.get(named('Boiled rice').code).times, 20); assert.ok(!own.get(named('Boiled rice').code).with.has(named('Mixed dal').code), 'only the latest twenty count');
 });
 test('similar foods are of the same kind, about as filling, and have clearly more', () => {

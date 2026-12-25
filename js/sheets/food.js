@@ -25,8 +25,8 @@ function Fact({ k, sum, of, has }) {
 }
 
 /* what is usually eaten with it */
-function Beside({ it, onOpen }) {
-  const { own, last } = useHabits(), list = goesWith([it], { own, last, diet: S.prof.diet });
+function Beside({ it, slot, onOpen }) {
+  const { own, last } = useHabits(), list = goesWith([it], { slot, own, last, diet: S.prof.diet });
   return list.length > 0 && html`<${Section} title="Goes with it"><div class="chips">${list.map(x => html`<button type="button" class="chip" key=${keyOf(x)} onClick=${() => onOpen({ food: byCode.get(x.code), item: x })}>${short(x.n)}</button>`)}</div></${Section}>`;
 }
 /* foods of the same kind with more of what the last seven days were low in */
@@ -58,7 +58,7 @@ export function FoodSheet({ food: given, item, slot: first, d: from = S.date, pi
       <div class="list"><div class="row"><span>Amount</span><${Portion} food=${food} item=${it} onChange=${p => setIt(changed(it, p))} /></div>
         ${!pick && html`<${SelectRow} label="Meal" value=${slot} options=${SLOTS.map(s => [s, s])} onChange=${setSlot} />`}${!pick && from !== today() && html`<${DateRow} label="Day" value=${d} onChange=${setD} />`}</div>
     </div>
-    ${!pick && html`<${Beside} it=${it} onOpen=${other} />`}
+    ${!pick && html`<${Beside} it=${it} slot=${slot} onOpen=${other} />`}
     <${Section} title="Nutrition facts" end=${html`<span class="t-sub dim num">${portion(it)}</span>`}><div class="list facts">${LABEL.map(k => html`<${Fact} key=${k} k=${k} sum=${sum} has=${has} />`)}</div></${Section}>
     <${Section} title="Vitamins and minerals" end=${html`<span class="t-sub dim">Daily share</span>`} foot=${`Source: ${itemSource(it)}. The share is of the daily allowance set by ICMR-NIN in 2020.`}><div class="list facts">${VITAMINS.map(k => html`<${Fact} key=${k} k=${k} sum=${sum} of=${t} has=${has} />`)}</div></${Section}>
     ${!pick && food?.cat >= 0 && html`<${Similar} food=${food} onOpen=${other} />`}

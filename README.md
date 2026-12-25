@@ -17,7 +17,7 @@ It grew out of [Calorie Tracker](https://github.com/saikatdas890/calorie-tracker
 - Reads your heart rate from a fingertip on the camera, or lets you tap along with your pulse
 - Imports GPX, TCX and FIT files from Strava, Garmin and others, and exports GPX
 - Logs meals from a photo, a description, a search over 1,200 foods and dishes, or the barcode on a pack
-- Offers what goes with a meal, from your own habits or typical plates, and similar foods with more of what your week was low in
+- Offers what goes with breakfast, lunch, a snack or dinner, first from your own habits and then from typical plates, and similar foods with more of what your week was low in
 - Adds what you burned to the day's calories, and compares meals with the ICMR-NIN 2020 allowances
 - Logs water and weight, and shows how a week, a month or three months went
 
