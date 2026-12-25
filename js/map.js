@@ -1,6 +1,6 @@
 /* A real map under a route. The map program (MapLibre, kept with this app) and its pictures (OpenFreeMap, from OpenStreetMap data) are only loaded when a map is shown.
      const map = await drawMap(box, { rows, dark, still });     rows: from unpack() in track.js; still: a picture that opens on a tap, not something to push around
-     map.me([lat, lng])     where the person is now; the map follows, but for a while after it was moved by hand
+     map.me([lat, lng], off)     where the person is now, and how many metres from the route. The map follows, wide enough for the route to stay on it, but not for a while after it was moved by hand
      map.remove()
    It resolves once the map has been painted with everything on it, so whatever stands in for it can stay until then. */
 import { mapRules } from './trust.js';
@@ -22,6 +22,9 @@ export const nightOf = ({ id, type, 'source-layer': of = '' }) => type === 'back
   : type === 'line' ? { 'line-color': NIGHT[of === 'transportation' ? WAY.find(([is]) => is.test(id))?.[1] || 'road' : of === 'boundary' ? 'border' : of === 'waterway' ? 'water' : 'road'] }
     : type === 'symbol' && !/shield/.test(id) ? { 'text-color': NIGHT[/^water/.test(of) ? 'sea' : 'text'], 'text-halo-color': NIGHT.land } : null;   // null: left out, like the white signs with road numbers
 
+/* The closest zoom at which something that many metres away is still on a map of so many pixels. In half steps, so that it doesn't change with each position */
+export const zoomFor = (m, side, lat) => Math.floor(2 * Math.log2(40075017 / 512 * Math.cos(lat * Math.PI / 180) * side / (2.5 * Math.max(1, m)))) / 2;
+
 export async function drawMap(box, { rows, dark, still, colour }) {
   const lines = linesOf(rows); if (!lines.length) throw new Error('no route'); const { Map: MapView } = await load(), k = dark ? 1 : 0;
   const map = new MapView({ container: box, style: STYLE, bounds: around(lines), fitBoundsOptions: { padding: still ? 28 : 44, maxZoom: 16.5 }, interactive: !still, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, fadeDuration: still ? 0 : 200 });
@@ -38,10 +41,10 @@ export async function drawMap(box, { rows, dark, still, colour }) {
     });
     map.once('load', () => { clearTimeout(late); ok(); });
   }).catch(e => { map.remove(); throw e; });
-  let here = false, moved = 0; map.on('movestart', e => { if (e.originalEvent) moved = Date.now(); }); const point = at => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [at[1], at[0]] } });
-  const me = at => {
+  let here = false, moved = 0, zoom = 16; map.on('movestart', e => { if (e.originalEvent) moved = Date.now(); }); map.on('zoomend', e => { if (e.originalEvent) zoom = map.getZoom(); }); const point = at => ({ type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [at[1], at[0]] } });
+  const me = (at, off = 0) => {
     if (here) map.getSource('me').setData(point(at)); else { map.addSource('me', { type: 'geojson', data: point(at) }); map.addLayer({ id: 'me', type: 'circle', source: 'me', paint: { 'circle-radius': 8, 'circle-color': INK.me[k], 'circle-stroke-width': 3, 'circle-stroke-color': '#fff' } }); }
-    if (Date.now() - moved > 9000) map.easeTo({ center: [at[1], at[0]], zoom: here ? map.getZoom() : 16, duration: here ? 900 : 0 }); here = true;
+    if (Date.now() - moved > 9000) map.easeTo({ center: [at[1], at[0]], zoom: Math.min(zoom, zoomFor(off, Math.min(box.clientWidth, box.clientHeight), at[0])), duration: here ? 900 : 0 }); here = true;
   };
   return { map, me, remove: () => map.remove() };
 }

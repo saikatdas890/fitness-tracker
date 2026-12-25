@@ -30,12 +30,18 @@ test('what somebody has run themselves is only offered once, and never as new', 
   const again = Array.from({ length: 6 }, (_, i) => of(NORTH, { d: String(i) })), found = await routes(await graph([...again, of(EAST)], HOME), 3600), made = found.filter(r => !r.of); assert.equal(found.length - made.length, 1, 'one of the seven'); assert.ok(made.length >= 2, String(made.length));
   for (const r of made) for (const rows of [NORTH, EAST]) assert.ok(r.pts.some(p => offWay(lineOf(rows).pts, p) > 60) || lineOf(rows).pts.some(p => offWay(r.pts, p) > 60), 'it differs from both');
 });
+test('the length that was asked for counts more than new ground', async () => {
+  const laps = of(run([0, 0], [0, 4], [2, 4], [2, 0], [0, 0], [0, 4], [2, 4])), [first] = await routes(await graph([laps], HOME), 3300); assert.ok(first.of && Math.abs(first.m / 3300 - 1) < .12, `one and a half times around, of ${Math.round(laps.m)} m, and not once around: ${Math.round(first.m)} m`);
+});
 test('runs that begin at the same door lead on into each other', async () => {   // no run has ever led past it
   const [r] = await routes(await graph([of(NORTH), of(EAST)], HOME), 2400); assert.equal(r.shape, 'round'); assert.ok(Math.abs(r.m - 2400) < 60, String(r.m)); for (const [x, y] of [[0, 0], [600, 0], [600, 600], [0, 600]]) assert.ok(r.pts.some(p => from(p, x, y) < 40), `around the block, over ${x}, ${y}`);
 });
 test('a way that ends goes there and back, and towards the person when it leads past', async () => {
   const line = of(run([0, 0], [0, 10])), [back] = await routes(await graph([line], HOME), 3000); assert.equal(back.shape, 'back'); assert.ok(Math.abs(back.m - 3000) < 700, String(back.m)); assert.ok(from(back.pts.at(-1), 0, 0) < 60);
   const [way] = await routes(await graph([line], geo(0, 2000)), 2000); assert.equal(way.shape, 'way'); assert.ok(from(way.pts[0], 0, 2000) < 60, 'it starts at the end that is close');
+  const [open] = await routes(await graph([of(run([0, 0], [0, 6], [3, 6], [3, 0], [2, 0]))], HOME), 3400); assert.equal(open.shape, '', 'neither round nor one way: it ends 400 m from its start');
+  const [laps] = await routes(await graph([of(run([0, 0], [0, 3], [3, 3], [3, 0], [0, 0], [0, 3], [3, 3], [3, 0], [0, 0]))], HOME), 4800); assert.ok(laps.of && laps.shape === 'round', 'twice around the block is no way back: ' + laps.shape);
+  const [same] = await routes(await graph([of(run([0, 0], [0, 6], [0, 0]))], HOME), 2400); assert.ok(same.of && same.shape === 'back', 'and out and home again is no round: ' + same.shape);
 });
 test('only what is near counts, and nothing comes of nothing', async () => {
   assert.deepEqual(await routes(await graph([], HOME), 5000), []); assert.deepEqual(await routes(await graph([of(NORTH)], geo(30000, 0)), 3600), []); assert.deepEqual(await routes(await graph([of(NORTH)], geo(9000, 0)), 3600), [], 'nobody goes 9 km to run 4');

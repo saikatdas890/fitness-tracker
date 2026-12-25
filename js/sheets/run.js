@@ -18,13 +18,13 @@ import { openEditRun, openMap, openPulse } from './index.js';
 const isDark = () => getComputedStyle(document.documentElement).colorScheme === 'dark' || (S.prof.theme !== 'light' && document.documentElement.dataset.look !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
 const By = () => html`<p class="map-by">© <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">OpenMapTiles</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></p>`;
 /* The drawing shows at once, and also when there is no connection. The map comes over it once it is there. me: where the person is, [lat, lng] */
-export function MapBox({ run, rows, still, me }) {
+export function MapBox({ run, rows, still, me, off }) {
   const box = useRef(), view = useRef(), [there, setThere] = useState(false), at = useMemo(() => me && rows?.length ? onSketch(rows) : null, [rows, !me]);
   useEffect(() => {
     if (S.prof.map === 0 || !rows?.length) return; let gone = false;
     import('../map.js').then(m => m.drawMap(box.current, { rows, dark: isDark(), still })).then(v => { if (gone) return v.remove(); view.current = v; setThere(true); }).catch(e => console.warn('No map:', e.message)); return () => { gone = true; view.current?.remove(); view.current = null; };
   }, [rows]);
-  useEffect(() => { if (there && me) view.current?.me(me); }, [there, me?.[0], me?.[1]]);
+  useEffect(() => { if (there && me) view.current?.me(me, off); }, [there, me?.[0], me?.[1]]);
   return html`<div class=${cx('map-box', still && 'still', there && 'there')}><${Route} line=${run.line} size=${100} width=${2.6} label=${still ? undefined : 'The route'} me=${at && at([0, ...me]).map(v => clamp(v, -8, 108))} /><div class="map-view" ref=${box}></div>${there && html`<${By} />`}</div>`;
 }
 export function MapSheet({ run, rows }) { return html`<${Sheet} class="map-sheet" title=${titleOf(run)} left=${null} right=${html`<${Done} />`}><${MapBox} run=${run} rows=${rows} /></${Sheet}>`; }

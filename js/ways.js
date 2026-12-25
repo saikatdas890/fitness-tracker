@@ -69,22 +69,22 @@ function spread({ to }, from, most, dear, until) {
 const steps = l => { const out = []; l.forEach((p, i) => { const q = l[i - 1], n = i && !p[2] ? Math.max(1, Math.ceil(gap(p, q) / 15)) : 1; for (let j = 1; j < n; j++) out.push([q[0] + (p[0] - q[0]) * j / n, q[1] + (p[1] - q[1]) * j / n, 0]); out.push(p); }); return out; };
 const spot = (x, y) => Math.floor(x / 25) * 65536 + Math.floor(y / 25), ground = l => { const s = new Set(); for (const [x, y] of steps(l)) for (const i of [-25, 0, 25]) for (const j of [-25, 0, 25]) s.add(spot(x + i, y + j)); return s; };
 const share = (l, on) => { const p = steps(l); return p.filter(([x, y]) => on.has(spot(x, y))).length / p.length; }, alike = (a, b) => Math.min(share(a.xy, b.on ||= ground(b.xy)), share(b.xy, a.on ||= ground(a.xy)));
-/* how much of a line is walked twice: steps that come close to another one from at least 120 m earlier or later on */
-function twice(l) {
-  const p = steps(l), by = new Map(); p.forEach(([x, y], i) => { const k = spot(x, y); if (!by.has(k)) by.set(k, []); by.get(k).push(i); }); let n = 0;
-  p.forEach(([x, y], i) => { for (const a of [-25, 0, 25]) for (const b of [-25, 0, 25]) for (const j of by.get(spot(x + a, y + b)) || []) { const d = Math.abs(i - j); if (d > 8 && d < p.length - 8 && gap(p[j], [x, y]) < 25) { n++; return; } } }); return n / p.length;
+/* how much of a line is walked twice: steps that come close to another one from at least 120 m earlier or later on. back: count only those that go the other way there, which laps don't */
+function twice(l, back) {
+  const p = steps(l), by = new Map(), head = i => { const a = p[Math.max(0, i - 2)], b = p[Math.min(p.length - 1, i + 2)]; return [b[0] - a[0], b[1] - a[1]]; }, turned = (i, j) => { const a = head(i), b = head(j); return a[0] * b[0] + a[1] * b[1] < 0; }; p.forEach(([x, y], i) => { const k = spot(x, y); if (!by.has(k)) by.set(k, []); by.get(k).push(i); }); let n = 0;
+  p.forEach(([x, y], i) => { for (const a of [-25, 0, 25]) for (const b of [-25, 0, 25]) for (const j of by.get(spot(x + a, y + b)) || []) { const d = Math.abs(i - j); if (d > 8 && d < p.length - 8 && gap(p[j], [x, y]) < 25 && (!back || turned(i, j))) { n++; return; } } }); return n / p.length;
 }
 /* a, b, c, b, d: into a dead end and out again, which nobody needs */
 const straight = way => { const out = []; for (const a of way) { if (out.at(-2) === a) out.pop(); else if (out.at(-1) !== a) out.push(a); } return out; };
 
-/* Resolves to nothing it can't show: [{ pts, m, shape: 'round' | 'back' | 'way', away: metres to its start, of: the line it is, or undefined for a new one, sent: how much of it others brought }] */
+/* Resolves to nothing it can't show: [{ pts, m, shape: 'round' | 'back' | 'way' or '' when it ends not far from its start, away: metres to its start, of: the line it is, or undefined for a new one, sent: how much of it others brought }] */
 export async function routes(g, want, most = 4, rest) {
-  const { xy, to, at } = g, f = flat(at), found = [], add = (l, x) => { const m = length(l); if (m < want * .72 || m > want * 1.35) return; const again = x.shape === 'back' ? 1 : twice(l); found.push({ ...x, xy: l, m, away: Math.hypot(l[0][0], l[0][1]), bad: 2.2 * Math.abs(m / want - 1) + 1.2 * again + Math.hypot(l[0][0], l[0][1]) / Math.max(want, 3000) * .8 + (x.of ? x.of.sent ? -.2 : -.1 : 0) }); };
+  const { xy, to, at } = g, f = flat(at), found = [], add = (l, x) => { const m = length(l); if (m < want * .72 || m > want * 1.35) return; const off = Math.abs(m / want - 1), again = x.shape === 'back' ? 1 : twice(l); found.push({ ...x, xy: l, m, away: Math.hypot(l[0][0], l[0][1]), bad: 2.2 * off + 8 * Math.max(0, off - .12) + 1.2 * again + Math.hypot(l[0][0], l[0][1]) / Math.max(want, 3000) * .8 + (x.of ? x.of.sent ? -.2 : -.1 : 0) }); };
   /* what somebody did as a whole. One that ends where it began can be joined anywhere, so it starts at its nearest point */
   for (const line of g.lines) {
     let l = line.xy; if (line.m < want * .72 || line.m > want * 1.35) continue; await rest?.(); const ends = gap(l[0], l.at(-1)), d = l.map(p => Math.hypot(p[0], p[1])), near = d.indexOf(Math.min(...d)); if (d[near] > 3000) continue;
     if (ends < 150 && !l.some((p, i) => i && p[2])) l = [...l.slice(near), ...l.slice(0, near + 1)].map(p => [p[0], p[1], 0]); else if (d.at(-1) < d[0]) l = [...l].reverse().map((p, i, r) => [p[0], p[1], i && r[i - 1][2]]);
-    add(l, { shape: ends < 150 ? 'round' : 'way', of: line });
+    add(l, { shape: ends < 150 ? 'round' : ends > line.m * .25 ? 'way' : '', of: line });
   }
   /* what nobody did as a whole: out to a place, and back by another way if there is one */
   const part = new Int32Array(xy.length).fill(-1), parts = []; for (let a = 0; a < xy.length; a++) if (part[a] < 0) { const id = parts.length, todo = [a]; part[a] = id; let m = 0, start = a; while (todo.length) { const b = todo.pop(); if (Math.hypot(...xy[b]) < Math.hypot(...xy[start])) start = b; for (const l of to[b]) { m += l.m / 2; if (part[l.b] < 0) { part[l.b] = id; todo.push(l.b); } } } parts.push({ m, start }); }
@@ -107,7 +107,7 @@ export async function routes(g, want, most = 4, rest) {
   const best = [], known = r => r.of && !r.of.sent, had = r => !r.of && g.lines.some(l => Math.abs(l.m / r.m - 1) < .12 && alike(r, l) > .85); found.sort((a, b) => a.bad - b.bad);
   for (const [own, whole] of [[1, most - 1], [most, most]]) for (const r of found) {
     await rest?.(); if (best.length === most || best.includes(r) || (known(r) && best.filter(known).length >= own) || (r.of && best.filter(b => b.of).length >= whole)) continue; if (best.some(b => alike(r, b) > .7) || had(r)) continue;
-    if (r.shape === 'round' && twice(r.xy) > .6) r.shape = 'back'; best.push(r);
+    if (r.shape === 'round' && twice(r.xy, true) > .6) r.shape = 'back'; best.push(r);
   }
   return best.sort((a, b) => a.bad - b.bad).map(({ xy, bad, on, ...r }) => ({ ...r, pts: thin(xy.map(p => [p[0], p[1], p[2] || 0]), 4).map(p => [...f.back(p), p[2] || 0]) }));
 }

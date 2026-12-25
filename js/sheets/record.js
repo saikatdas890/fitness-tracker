@@ -56,7 +56,7 @@ function Locked({ st, u, onOpen }) {
 /* the route on the map, and the person on it */
 function Follow({ l }) {
   const { pts } = l.route, at = l.fix?.at, rows = useMemo(() => pts.map(p => [0, p[0], p[1], null, 0, 0, 0, p[2], 0]), [pts]), off = at ? offWay(pts, at) : 0;
-  return html`<div class="follow"><${MapBox} run=${{ line: sketch(rows) }} rows=${rows} me=${at} />${off > Math.max(40, (l.fix.acc || 0) * 1.5) && html`<p class="off" role="status">${off < 950 ? `${fmt(Math.ceil(off / 10) * 10, 0)} m` : `${fmt(off / UNITS[unit()].m, 1)} ${unit()}`} from the route</p>`}</div>`;
+  return html`<div class="follow"><${MapBox} run=${{ line: sketch(rows) }} rows=${rows} me=${at} off=${off} />${off > Math.max(40, (l.fix.acc || 0) * 1.5) && html`<p class="off" role="status">${off < 950 ? `${fmt(Math.ceil(off / 10) * 10, 0)} m` : `${fmt(off / UNITS[unit()].m, 1)} ${unit()}`} from the route</p>`}</div>`;
 }
 function Going({ l }) {
   const st = l.st, u = unit(), lost = !st.indoor && ['none', 'poor'].includes(st.gps), feet = st.feet && st.mode === 'on', say = st.mode === 'pause' ? 'Paused' : st.mode === 'auto' ? 'Paused until you move' : feet ? 'Weak position, so your steps are counted' : lost && !st.counts ? 'No good position here' : '';
