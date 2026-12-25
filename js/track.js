@@ -250,12 +250,15 @@ export function fastest(rows, lengths = EFFORTS.map(e => e[0])) {
    A walk with many stops is made of as many lines. Those that all but touch are joined, more of them each time round, or it could never get down to 60 */
 const joined = (p, e) => p.map((q, i) => i && q[2] && Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) < e ? [q[0], q[1], 0] : q);
 export function sketch(pts, most = 60) {
-  pts = pts.filter(p => p[1] && onEarth(p[1], p[2])); if (pts.length < 2) return ''; const k = Math.cos(rad(pts[0][1])), xy = pts.map(p => [p[2] * k, -p[1], p[7]]);
-  let lo = [Infinity, Infinity], hi = [-Infinity, -Infinity]; for (const p of xy) for (const i of [0, 1]) { lo[i] = Math.min(lo[i], p[i]); hi[i] = Math.max(hi[i], p[i]); }
-  const size = Math.max(hi[0] - lo[0], hi[1] - lo[1]); if (size * 111000 < 25) return '';   // nowhere to speak of
-  const at = p => [(p[0] - (lo[0] + hi[0]) / 2) / size * 100 + 50, (p[1] - (lo[1] + hi[1]) / 2) / size * 100 + 50], all = xy.map(p => [...at(p), p[2]]); let tight = .6, out;
+  const at = onSketch(pts); if (!at) return ''; const all = pts.filter(real).map(p => [...at(p), p[7]]); let tight = .6, out;
   for (let round = 0; round < 16; round++) { out = thin(joined(all, tight * 3), tight); if (out.length <= most) break; tight *= 1.5; }
   return out.map((p, i) => (p[2] && i ? 'M' : '') + Math.round(p[0]) + ' ' + Math.round(p[1])).join(' ');
+}
+const real = p => p[1] && onEarth(p[1], p[2]);
+/* where a point is on the drawing of a route. Null when the route leads nowhere to speak of */
+export function onSketch(pts) {
+  pts = pts.filter(real); if (pts.length < 2) return null; const k = Math.cos(rad(pts[0][1])), lo = [Infinity, Infinity], hi = [-Infinity, -Infinity], flat = p => [p[2] * k, -p[1]];
+  for (const p of pts) for (const i of [0, 1]) { const v = flat(p)[i]; lo[i] = Math.min(lo[i], v); hi[i] = Math.max(hi[i], v); } const size = Math.max(hi[0] - lo[0], hi[1] - lo[1]); return size * 111000 < 25 ? null : p => flat(p).map((v, i) => (v - (lo[i] + hi[i]) / 2) / size * 100 + 50);
 }
 /* leaves out points that lie within e of the line without them (Ramer, Douglas and Peucker). It stops refining after a while: a route made up to be awkward could keep it busy for minutes */
 export function thin(p, e) {

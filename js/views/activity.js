@@ -10,7 +10,7 @@ import { demoData } from '../demo.js';
 import { phone } from '../phone.js';
 import { Figure, Bars, Spark, dayTicks } from '../charts.js';
 import { spanName } from '../insights.js';
-import { openRecord, openRun, openEditRun, openHistory, openPulse, openMoveSettings, pickFiles } from '../sheets/index.js';
+import { openRecord, openRun, openEditRun, openHistory, openPulse, openMoveSettings, openRoutes, pickFiles } from '../sheets/index.js';
 
 function Week() {
   const [pick, setPick] = useState(null), u = unit(), now = today(), days = weekOf(now), list = runs(), of = d => list.filter(r => r.d === d), all = total(list.filter(r => r.d >= days[0] && r.d <= days[6])), goal = S.prof.week;
@@ -22,6 +22,8 @@ function Week() {
 }
 
 const Start = () => html`<div class="two starts">${['run', 'walk'].map(k => html`<button key=${k} type="button" class="card" aria-label=${`Start a ${k}`} onClick=${() => openRecord({ kind: k })}><${Icon} name=${KIND[k].icon} w="fill" size=${30} /><span class="t-head">${KIND[k].Name}</span><span class="disc"><${Icon} name="play" w="fill" size=${15} /></span></button>`)}</div>`;
+
+const Near = () => html`<div class="list after"><${Row} glyph="map-trifold" title="Routes near you" sub="Ideas for your next run or walk" lines=${2} chev onClick=${() => openRoutes({})} /></div>`;
 
 function Heart() {
   const last = pulses().at(-1), now = today(), days = daysBack(30).map(restOf).filter(Boolean), rest = restOf(now), shown = last && (dayOf(last[0]) === now || !days.length) ? last[1] : rest || days.at(-1) || last?.[1];
@@ -52,11 +54,11 @@ const more = async () => { const c = await choose({ title: 'Activity', options: 
 export function Activity() {
   useStore();
   const list = runs(), days = weekOf(today()), sub = spanName(days[0], days[6]), end = html`<${IconBtn} icon="dots-three" size=${22} label="More" onClick=${more} />`, tiles = html`<div class="two tiles"><${Heart} /><${Steps} /></div>`;
-  if (!list.length) return html`<${Page} title="Activity" sub=${sub} end=${end}><${Start} /><${Offer} />${tiles}
+  if (!list.length) return html`<${Page} title="Activity" sub=${sub} end=${end}><${Start} /><${Near} /><${Offer} />${tiles}
     <div class="card empty first-run"><svg width="150" height="84" viewBox="0 0 150 84" aria-hidden="true"><path d="M8 70c22 6 26-30 44-28s14 26 34 20 8-46 30-50 26 20 26 34" /><circle cx="8" cy="70" r="5" /><circle cx="142" cy="46" r="5" /></svg>
       <h2 class="t-3">Nothing recorded yet</h2><p class="dim">Start a run or a walk, and its route, pace and calories show up here. You can also bring in files from Strava, Garmin and others.</p>
       <button type="button" class="btn" onClick=${pickFiles}>Import files</button><button type="button" class="text-btn" onClick=${() => enterDemo(demoData(91))}>See an example</button></div></${Page}>`;
-  return html`<${Page} title="Activity" sub=${sub} end=${end}><div class="cols"><div><${Week} /><${Start} /><${Offer} />${tiles}</div><div>
+  return html`<${Page} title="Activity" sub=${sub} end=${end}><div class="cols"><div><${Week} /><${Start} /><${Near} /><${Offer} />${tiles}</div><div>
       <${Section} title="Recent" end=${list.length > 6 && html`<button type="button" class="text-btn" onClick=${() => openHistory()}>Show all</button>`}><div class="list photos">${list.slice(0, 6).map(r => html`<${RunRow} key=${r.id} run=${r} />`)}</div></${Section}>
       <${Bests} /></div></div></${Page}>`;
 }

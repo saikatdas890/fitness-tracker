@@ -9,8 +9,8 @@ import { openRun } from './sheets/index.js';
 export const unit = () => S.prof.unit || 'km';
 export const lastKind = () => S.prof.kind || runs()[0]?.type || 'run';
 
-/* a route as a small drawing. line: see sketch() in track.js */
-export const Route = ({ line, size = 44, width = 7, class: c, label }) => html`<svg class=${cx('route', c)} width=${size} height=${size} viewBox="-10 -10 120 120" aria-hidden=${label ? undefined : 'true'} role=${label && 'img'} aria-label=${label}><path d=${'M' + line} stroke-width=${width} /></svg>`;
+/* a route as a small drawing. line: see sketch() in track.js; me: [x, y] of the person on it */
+export const Route = ({ line, size = 44, width = 7, class: c, label, me }) => html`<svg class=${cx('route', c)} width=${size} height=${size} viewBox="-10 -10 120 120" aria-hidden=${label ? undefined : 'true'} role=${label && 'img'} aria-label=${label}><path d=${'M' + line} stroke-width=${width} />${me && html`<circle class="me" cx=${me[0]} cy=${me[1]} r="4" />`}</svg>`;
 
 /* a day in few words: "Today", "Yesterday", "Tue, 15 Dec" */
 export const shortDay = d => ['Today', 'Yesterday'].includes(dayName(d)) ? dayName(d) : nice(d, { weekday: 'short', day: 'numeric', month: 'short', year: d.slice(0, 4) === today().slice(0, 4) ? undefined : 'numeric' });

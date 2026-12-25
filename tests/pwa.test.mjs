@@ -48,7 +48,7 @@ test('the manifest works in any folder, and its pictures are what it says', () =
   for (const s of screenshots) { const [w, h] = s.sizes.split('x').map(Number); assert.ok(Math.max(w, h) <= 3840 && Math.min(w, h) >= 320 && Math.max(w, h) <= 2.3 * Math.min(w, h), `${s.src}: Chrome would not show it`); }
 });
 test('shortcuts and shared photos open something', () => {
-  const known = APP.match(/const acts = \{([\s\S]*?)\}, act = /)[1];
+  const known = APP.match(/const acts = \{([\s\S]*?)\}, name = /)[1];
   for (const s of MANIFEST.shortcuts) assert.ok(known.includes(s.url.split('#')[1] + ':'), s.url);
   assert.ok(known.includes('shared:'));
 });

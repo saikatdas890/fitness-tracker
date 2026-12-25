@@ -16,7 +16,8 @@
    prof   { sex, age, wt, ht, act, goal, kcal, diet, goalWt, water: ml a day, glass: ml, fav: [codes], theme, accent, seen: version of the last welcome,
             unit: 'mi', week: metres to cover in a week, hrMax, kind: the last thing recorded; on or off: say (speak while recording), still (pause when standing),
             burn (add activity to the day's calories), map, arm (start once the person moves), auto (record walks and runs by themselves, iPhone app), least: minutes such a recording must last,
-            reach: { run, walk } how long someone's steps are compared with most people's, measured outdoors } */
+            reach: { run, walk } how long someone's steps are compared with most people's, measured outdoors,
+            routes: [{ way: its points, see packWay() in ways.js, type, name, t }] that somebody sent } */
 import { num, isDate, iso } from './util.js';
 import { K, SLOTS } from './nutrition.js';
 import { EFFORTS } from './track.js';
@@ -91,6 +92,7 @@ export function cleanProf(b) {
   if (b.hrMax > 0) o.hrMax = Math.round(num(b.hrMax, 120, 230));
   if (b.least > 0) o.least = Math.round(num(b.least, 1, 120));
   if (['run', 'walk'].includes(b.kind)) o.kind = b.kind;
+  const routes = list(b.routes).filter(r => typeof r?.way === 'string' && /^[\w~-]{4,12000}$/.test(r.way)).filter((r, i, l) => l.findIndex(x => x.way === r.way) === i).slice(0, 100).map(r => ({ way: r.way, type: r.type === 'walk' ? 'walk' : 'run', name: text(r.name, 60), t: num(r.t, 0, 1e14) })); if (routes.length) o.routes = routes;
   const reach = Object.fromEntries(['run', 'walk'].filter(k => b.reach?.[k] > 0).map(k => [k, num(b.reach[k], .6, 1.6)])); if (Object.keys(reach).length) o.reach = reach;
   for (const k of ['say', 'still', 'burn', 'map', 'auto', 'arm']) if (b[k] != null) o[k] = b[k] ? 1 : 0;
   return o;

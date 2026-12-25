@@ -28,6 +28,7 @@
 /* a route as a drawing */
 .route { flex: none; overflow: visible; }
 .route path { fill: none; stroke: var(--tint); stroke-linecap: round; stroke-linejoin: round; }
+.route .me { fill: var(--blue, #0a66d8); stroke: #fff; stroke-width: 1.4; }
 .move .disc { color: var(--tint); }
 
 /* numbers in a grid */
@@ -97,6 +98,8 @@
 .dot-live:not(.good) { animation: blink 1.2s infinite alternate; }
 @keyframes blink { to { opacity: .25; } }
 .opts { margin-top: 6px; }
+.opts + .note { margin-top: 12px; }
+.way .val { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rounds { display: flex; justify-content: center; gap: 44px; }
 .round { display: grid; justify-items: center; gap: 8px; font-size: .9375rem; font-weight: 600; }
 .round .i { box-sizing: border-box; width: 84px; height: 84px; padding: 26px; border-radius: 50%; background: var(--fill); color: var(--ink); transition: transform .12s; }
@@ -119,6 +122,15 @@
 .stats.live > div { text-align: center; }
 .stats.live dd { font-size: 1.75rem; }
 .going .now { flex: 1; min-height: 60px; max-height: 190px; margin: 20px 0 6px; }
+/* with a route to follow, the map takes the room */
+.follow { position: relative; flex: 1; width: 100%; min-height: 200px; margin-top: 14px; }
+.follow .map-box { position: absolute; inset: 0; height: auto; border-radius: var(--r3); }
+.follow .off { position: absolute; z-index: 1; left: 10px; top: 10px; padding: 6px 12px; border-radius: 99px; background: var(--card); color: var(--warn-text); font-size: .9375rem; font-weight: 600; }
+.has-route .far { margin-top: 0; }
+.has-route .far b { font-size: min(18vw, 4.75rem); }
+.has-route .say { margin: 4px 0 0; }
+.has-route .stats.live { gap: 10px 8px; }
+.has-route .stats.live dd { font-size: 1.5rem; }
 .armed { display: grid; justify-items: center; gap: 6px; padding-top: 12vh; text-align: center; }
 .armed > .i { color: var(--tint); margin-bottom: 14px; }
 
@@ -153,7 +165,7 @@
 .state .figure b { display: block; font-size: 5rem; font-weight: 700; line-height: 1.05; letter-spacing: -.05em; }
 
 @media (max-width: 359px) { .stats { gap: 16px 6px; } .stats dd { font-size: 1.1875rem; } .stats.live dd { font-size: 1.5rem; } .splits tr > :nth-child(n + 3) { width: 50px; } }
-@media (max-height: 640px) { .going .far b { font-size: 4.5rem; } .going .now { display: none; } .round .i { width: 68px; height: 68px; padding: 20px; } .stats.live { gap: 12px 8px; } }
+@media (max-height: 640px) { .going .far b { font-size: 4.5rem; } .going .now { display: none; } .round .i { width: 68px; height: 68px; padding: 20px; } .stats.live { gap: 12px 8px; } .has-route .far b { font-size: 3.5rem; } .has-route .stats.live > :nth-child(n + 4) { display: none; } }
 @media (min-width: 1000px) {
   .sheet.rec, .sheet.map-sheet { height: min(820px, 100dvh - 40px); border-radius: var(--r4); padding-top: 0; }
   .locked { position: absolute; }

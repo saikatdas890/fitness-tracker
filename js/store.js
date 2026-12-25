@@ -177,6 +177,9 @@ export async function saveProf(patch) {
   if (!applied) await loaded; const rec = cleanProf({ ...S.prof, ...patch }); S.prof = rec; if (real) real.prof = rec;   // settings are the person's own, also while the example shows
   const w = { kind: 'prof', rec }; pending.set('prof', w); emit(); return send('prof', w);
 }
+/* routes that somebody sent, see ways.js */
+export const saveRoute = ({ way, type, name = '' }) => saveProf({ routes: [{ way, type, name, t: Date.now() }, ...(S.prof.routes || []).filter(r => r.way !== way)] });
+export async function removeRoute({ way }) { const had = S.prof.routes || []; await saveProf({ routes: had.filter(r => r.way !== way) }); toast('Route removed', 'Undo', () => saveProf({ routes: had })); }
 export const toggleFav = code => saveProf({ fav: isFav(code) ? S.prof.fav.filter(c => c !== code) : [code, ...(S.prof.fav || [])] });
 
 /* ---------- example data: look around in a filled-in month. None of it is ever saved ---------- */
@@ -191,7 +194,7 @@ export async function everything() {
   const tracks = [...all].filter(([id]) => S.runs.has(id)).map(([id, t]) => ({ id, ...cleanTrack(t) }));
   return { app: 'fitness-tracker', version: 3, saved: new Date().toISOString(), prof: S.prof, meals: [...S.meals.values()].sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : a.t - b.t), days: [...S.days.values()], foods: [...S.foods.values()], combos: [...S.combos.values()], runs: runs().slice().reverse(), tracks };
 }
-/* mode 'merge' adds what is in the file, and the file's entry is kept where both have the same one. Settings stay as they are here, and favourites are put together.
+/* mode 'merge' adds what is in the file, and the file's entry is kept where both have the same one. Settings stay as they are here, and favourites and routes are put together.
    'replace' empties everything first. */
 export async function restore(file, mode = 'merge') {
   if (!['fitness-tracker', 'calorie-tracker'].includes(file?.app) || !Array.isArray(file.meals)) throw new Error('not-a-backup');
@@ -202,7 +205,7 @@ export async function restore(file, mode = 'merge') {
     for (const r of file[k] || []) { const id = r && String(idOf[k](r) ?? ''); if (r && goodId(k, id)) { const rec = CLEAN[k](id, r); next[k].set(id, rec); add[k].push([id, body(k, rec)]); } }
   }
   add.tracks = (file.tracks || []).filter(t => next.runs.has(t?.id)).map(({ id, ...t }) => [id, cleanTrack(t)]).filter(t => t[1]);
-  const prof = cleanProf(fresh ? file.prof : { ...file.prof, ...S.prof, fav: [...(S.prof.fav || []), ...(file.prof?.fav || [])] });
+  const prof = cleanProf(fresh ? file.prof : { ...file.prof, ...S.prof, fav: [...(S.prof.fav || []), ...(file.prof?.fav || [])], routes: [...(S.prof.routes || []), ...(Array.isArray(file.prof?.routes) ? file.prof.routes : [])] });
   await disk.restore(add, prof, fresh);
   for (const [key, w] of [...pending]) if (fresh || add[w.kind]?.some(([id]) => id === w.id)) pending.delete(key);
   Object.assign(S, next, { prof }); setCustomFoods([...S.foods.values()]); count(); emit();

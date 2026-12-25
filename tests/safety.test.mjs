@@ -25,7 +25,7 @@ test('only this app’s own programs are started', async () => {
   for (const bad of ['https://evil.example/sw.js', '//evil.example/sw.js', 'js/app.js', 'data:text/javascript,1', 'blob:https://x/1', '../sw.js', 'sw.js?x', 'constructor']) assert.throws(() => program(bad), TypeError, bad); assert.throws(() => mapRules.createHTML('<b>'), TypeError);
 });
 test('a link can open a screen and nothing else', () => {
-  const app = read('js/app.js'); assert.match(app, /act = Object\.hasOwn\(acts, h\) && acts\[h\]/, '#__proto__ and #constructor are not screens'); assert.match(app, /openPhoto\(\{ files, ask: true \}\)/, 'photos from elsewhere wait for a tap');
+  const app = read('js/app.js'); assert.match(app, /act = Object\.hasOwn\(acts, name\) && acts\[name\]/, '#__proto__ and #constructor are not screens'); assert.match(app, /openPhoto\(\{ files, ask: true \}\)/, 'photos from elsewhere wait for a tap');
   assert.match(read('js/sheets/scan.js'), /touched\(\) \? 'camera' : 'tap'/); for (const f of own()) if (f !== 'js/lens.js') assert.ok(!/getUserMedia\(/.test(read(f)), `${f}: cameras are only opened in lens.js`);
   const index = read('js/sheets/index.js'); assert.match(index, /if \(!touched\(\)\) return sheet\(props\); const camera = turnOn\(\);/, 'only a tap opens one'); assert.match(index, /openScan = withCamera\(/); assert.match(index, /openPulse = .*withCamera\(pulse, openLens\)/); assert.ok(!/=> \{?\s*openLens\(\)|await openLens/.test(read('js/sheets/pulse.js').replace(/const start = [^\n]*/, '')), 'and nothing later'); assert.match(read('js/boot.js'), /self !== top/);
   for (const f of own()) for (const [a] of read(f).matchAll(/<a\b[^>]*target=[^>]*>/g)) assert.match(a, /rel="noopener/, `${f}: ${a}`);
