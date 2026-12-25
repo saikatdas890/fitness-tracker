@@ -1,4 +1,4 @@
-/* What the iPhone app hands over: recordings it made by itself, and workouts and heart rates from Apple Health. Pure, so tests can run it. */
+/* What an iPhone app around this page hands over: recordings it made by itself, and workouts and heart rates from Apple Health. Pure, so tests can run it. */
 import { replay, energy, pack, unpack, sketch } from './track.js';
 
 /* Puts heart rates that were measured elsewhere, such as by a watch, on the points of a run. beats: [[ms, beats a minute]] in order.
@@ -15,7 +15,7 @@ export function withBeats({ run, track }, beats) {
   return { run: { ...run, hr: avg(known.length ? known : on), hrMax: Math.round(Math.max(...on)), ...(splits && { splits }) }, track: rows.length ? pack(rows) : track };
 }
 
-/* w: a workout as Health.swift describes it: { ext, type, t, s, total, m, kcal, steps, rows: [[ms, lat, lng, height, m of accuracy, m/s]], beats } */
+/* w: a workout as that app describes it: { ext, type, t, s, total, m, kcal, steps, rows: [[ms, lat, lng, height, m of accuracy, m/s]], beats } */
 export function fromHealth(w, { kg = 70, unit = 'km' } = {}) {
   let made = w.rows?.length > 20 && replay(w.rows.map(([t, lat, lng, alt, acc, speed]) => ({ t, lat, lng, alt, acc, altAcc: 5, speed })), { type: w.type, kg, unit });
   /* the watch counted for itself, and that is what the person has seen on it. The points only give the way there */

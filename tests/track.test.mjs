@@ -170,7 +170,7 @@ test('a file from a watch keeps the distance the watch measured', () => {
   const paused = replay(rows.map((x, i) => i < 400 ? x : { ...x, t: x.t + 3e5 }), { type: 'run' }).run; near(paused.s, 899, 6, 'a pause on the watch is not running'); near(paused.total, 1199, 2);
 });
 
-test('the iPhone app can run the same file outside a browser', () => {
+test('the file runs outside a browser too', () => {
   const code = readFileSync(new URL('../js/track.js', import.meta.url), 'utf8'); assert.ok(!/^import /m.test(code), 'it must not import anything');
   const box = {}; vm.runInNewContext(code.replace(/^export /gm, '') + '\nthis.make = o => recorder(JSON.parse(o));', box); const w = walkOf({ dist: 1200, v: 3 }), e = box.make('{"type":"run","kg":70}'); e.begin(w.fixes[0].t); for (const f of w.fixes) e.fix(f); near(JSON.parse(JSON.stringify(e.end(end(w)))).run.m, 1200, 20);
 });

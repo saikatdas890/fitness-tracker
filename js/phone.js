@@ -1,5 +1,5 @@
-/* The iPhone app around this page, which can do what a browser can't: record with the screen off, count steps, read Apple Health, listen to a heart rate strap.
-   phone is null in a browser. phone.ask(what, data) resolves to the answer; phone.on(what, fn) hears what the app has to say. The other side is ios/App/Bridge.swift. */
+/* An iPhone app around this page, which can do what a browser can't: record with the screen off, count steps, read Apple Health, listen to a heart rate strap.
+   phone is null in a browser. phone.ask(what, data) resolves to the answer; phone.on(what, fn) hears what the app has to say. */
 const box = globalThis.webkit?.messageHandlers?.fit, ears = new Map();
 export const phone = box ? {
   ask: (k, data = {}) => box.postMessage({ k, data }),

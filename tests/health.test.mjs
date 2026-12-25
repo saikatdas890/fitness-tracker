@@ -1,4 +1,4 @@
-/* What the iPhone app hands over from Apple Health and from its own recordings. */
+/* What an iPhone app around the page hands over from Apple Health and from its own recordings. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { withBeats, fromHealth, fromSteps } from '../js/health.js';

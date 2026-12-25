@@ -15,7 +15,7 @@ The app has no build step and no dependencies, and it should stay that way. What
 
 ## Decision
 
-**A code graph** in `tools/graph.mjs`. It reads the source when it is asked and answers one question at a time: where a part is, its code, what it uses, what uses it, its tests. It knows this app's own links: messages between the web app and the iPhone app, saved keys, sheets, styles, websites. `CLAUDE.md` tells each session to ask it before opening files.
+**A code graph** in `tools/graph.mjs`. It reads the source when it is asked and answers one question at a time: where a part is, its code, what it uses, what uses it, its tests. It knows this app's own links: messages to an app around the page, saved keys, sheets, styles, websites. `CLAUDE.md` tells each session to ask it before opening files.
 
 **A food graph** in `js/links.js`. It links words to foods, foods that are eaten together, foods of one kind, and what they hold. It offers what goes with a meal, shows similar foods with more of what somebody's week was low in, and picks the few foods an AI needs for one question.
 
@@ -43,11 +43,11 @@ The app has no build step and no dependencies, and it should stay that way. What
 | --- | --- | --- | --- |
 | Low here, high inside | Set up on every computer and in every cloud session | Large projects, many languages | New |
 
-**Pros:** looked after by others. **Cons:** doesn't know the messages to the iPhone app or the saved keys, and more foreign code to trust. Judged by their package pages only, not tried on this code.
+**Pros:** looked after by others. **Cons:** doesn't know this app's own links, such as the saved keys, and more foreign code to trust. Judged by their package pages only, not tried on this code.
 
 ## Trade-offs
 
-- JavaScript is followed exactly, and `tests/graph.test.mjs` compares the result with the real modules. Swift is followed by name, and only where the code says which type is meant: a link can be missing there, but it is not guessed.
+- JavaScript is followed exactly, and `tests/graph.test.mjs` compares the result with the real modules.
 - The AI gets the everyday foods and whatever the words can mean, instead of all foods. A dish that is missing on the list is matched by its name on the phone. With each food named as in the app, 99.5% still find the same entry.
 - The short list is never made from somebody's own meals, although that would make it better, because it would tell Google or Anthropic what they eat.
 - Typical plates are written by hand, for the morning, for lunch and dinner, and for snacks. What somebody eats themselves comes first, at that meal and then at any. The plates always fill up what is left. In the first version they stopped once a food had been logged five times, and there were few for breakfast and snacks, so it only seemed to work at dinner.
@@ -64,9 +64,9 @@ Counted with the last tokenizer that Anthropic published, so newer models count 
 
 ## Consequences
 
-- Easier: finding the way in the code, and seeing what a change touches, also in the iPhone app.
+- Easier: finding the way in the code, and seeing what a change touches.
 - Harder: a new kind of link, such as another store for saved data, has to be taught to `tools/graph.mjs`.
-- To look at again: past a few hundred files or with a third language, option C. Links between runs and meals are not there yet.
+- To look at again: past a few hundred files or with another language, option C. Links between runs and meals are not there yet.
 
 ## Action items
 
