@@ -50,7 +50,7 @@ The app has no build step and no dependencies, and it should stay that way. What
 - JavaScript is followed exactly, and `tests/graph.test.mjs` compares the result with the real modules. Swift is followed by name, and only where the code says which type is meant: a link can be missing there, but it is not guessed.
 - The AI gets the everyday foods and whatever the words can mean, instead of all foods. A dish that is missing on the list is matched by its name on the phone. With each food named as in the app, 99.5% still find the same entry.
 - The short list is never made from somebody's own meals, although that would make it better, because it would tell Google or Anthropic what they eat.
-- Typical plates are written by hand. They only help until somebody has logged a food five times.
+- Typical plates are written by hand, for the morning, for lunch and dinner, and for snacks. What somebody eats themselves comes first, at that meal and then at any. The plates always fill up what is left. In the first version they stopped once a food had been logged five times, and there were few for breakfast and snacks, so it only seemed to work at dinner.
 
 ## Measured
 
