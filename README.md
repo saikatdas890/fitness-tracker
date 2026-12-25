@@ -2,7 +2,7 @@
 
 Runs, walks, heart rate and Indian meals in one place. It opens at <https://saikatdas890.github.io/fitness-tracker/>.
 
-<p><img src="screenshots/activity-light.png" width="210" alt="Activity: this week's distance, starting a run or a walk, heart rate and steps"> <img src="screenshots/run-light.png" width="210" alt="One run with its route, numbers and splits"> <img src="screenshots/today-light.png" width="210" alt="Today: calories left, with those burned in activity added, and meals"> <img src="screenshots/activity-dark.png" width="210" alt="Activity in dark mode"></p>
+<p><img src="screenshots/activity-light.png" width="210" alt="Activity: this week's distance, starting a run or a walk, heart rate and steps"> <img src="screenshots/run-light.png" width="210" alt="One run with its route, numbers and splits"> <img src="screenshots/routes-light.png" width="210" alt="Routes near you: rounds of a chosen length, new ones among them"> <img src="screenshots/today-light.png" width="210" alt="Today: calories left, with those burned in activity added, and meals"></p>
 
 There are two versions with the same screens and the same code: a web app, and an [iPhone app](ios/README.md) that also records with the phone locked. Neither needs an account or a server.
 
@@ -15,6 +15,8 @@ It grew out of [Calorie Tracker](https://github.com/saikatdas890/calorie-tracker
 - Counts your steps where the position is weak, such as in a building or a tunnel
 - Shows splits, charts of pace, height and heart rate, zones, your bests, and how each week went
 - Reads your heart rate from a fingertip on the camera, or lets you tap along with your pulse
+- Suggests routes near you of the length you like, some of them new rounds made of pieces of your own runs and walks, and shows on the map while you record whether you are still on it
+- Turns a run into a link, so that somebody else gets it as a route for their own run or walk
 - Imports GPX, TCX and FIT files from Strava, Garmin and others, and exports GPX
 - Logs meals from a photo, a description, a search over 1,200 foods and dishes, or the barcode on a pack
 - Offers what goes with breakfast, lunch, a snack or dinner, first from your own habits and then from typical plates, and similar foods with more of what your week was low in
@@ -61,6 +63,8 @@ While it records, keep it on screen. It stops the screen from turning off by its
 What you record stays in this browser, or in the iPhone app, on this device. It does not sync, and clearing the browser's data for the site deletes it.
 
 These things leave the device: photos and descriptions of meals, if you choose Gemini or Claude to read them; the number on a pack, which is looked up at Open Food Facts; and requests for map pictures, from which OpenFreeMap can tell which area you look at. Maps can be turned off.
+
+A route reaches somebody else only when you send them its link with **Share as a route**. Whoever has the link can see where the route goes and what you called it, but not when you were there or how fast, and you can leave out where it starts and ends. Nobody keeps a list of these routes, and suggestions are worked out on the device.
 
 **Settings > Your data** saves everything to one file, restores it, exports CSV files, and deletes everything. A backup from Calorie Tracker can be restored here too. When both sites are open in the same browser, the first start copies the meals by itself.
 
@@ -131,6 +135,7 @@ The reader on the device is described in the [Calorie Tracker readme](https://gi
 | `js/pulse.js`, `js/lens.js` | Heart rate from the colour of a fingertip, and opening the camera for it |
 | `js/trust.js` | The only place from which programs, workers and XML may come |
 | `js/move.js`, `js/map.js`, `js/gpx.js` | Words and numbers about activities, the map, activity files |
+| `js/ways.js` | The map graph: runs and walks laid over each other, new routes made from them, and a route as a link |
 | `js/store.js`, `js/disk.js`, `js/model.js` | What is saved, where, and the checks it passes |
 | `js/foods.js`, `js/nutrition.js`, `js/ideas.js`, `js/insights.js` | Food table and search, targets, suggestions, trends |
 | `js/links.js` | The food graph: what goes with a food, what is like it, and which foods an AI is told about |

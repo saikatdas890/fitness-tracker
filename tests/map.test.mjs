@@ -1,7 +1,7 @@
 /* The map itself needs a browser. What it is given doesn't. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { linesOf, nightOf } from '../js/map.js';
+import { linesOf, nightOf, zoomFor } from '../js/map.js';
 
 test('a route becomes a new line wherever the recording was interrupted', () => {
   const at = (i, fresh = 0) => [i, 12.97 + i / 1e4, 77.59, null, i * 11, 0, 0, fresh, i];
@@ -18,4 +18,9 @@ test('every kind of layer has a colour for the night', () => {
   assert.ok(paint('label_city', 'symbol', 'place')['text-color']); assert.notEqual(paint('water_name_point_label', 'symbol', 'water_name')['text-color'], paint('label_city', 'symbol', 'place')['text-color']);
   assert.equal(paint('highway-shield-non-us', 'symbol', 'transportation_name'), null); assert.equal(paint('shade', 'raster'), null);
   for (const l of [['a', 'fill', 'unknown'], ['b', 'line', 'unknown'], ['c', 'symbol', 'unknown']]) for (const c of Object.values(paint(...l))) assert.match(c, /^#[0-9a-f]{6}$/);
+});
+test('whoever leaves the route still sees it on the map', () => {
+  const seen = (m, side, lat) => { const px = m / (40075017 * Math.cos(lat * Math.PI / 180) / 512 / 2 ** zoomFor(m, side, lat)); return px / (side / 2); };   // 1: at the very edge
+  for (const m of [120, 280, 950, 4000, 60000]) for (const lat of [0, 13, 60]) for (const side of [150, 300]) assert.ok(seen(m, side, lat) <= .8 && seen(m, side, lat) > .5, `${m} m at ${lat}°: ${seen(m, side, lat)}`);
+  assert.ok(zoomFor(0, 300, 13) > 16 && zoomFor(60, 300, 13) >= 16, 'close to it nothing changes');
 });

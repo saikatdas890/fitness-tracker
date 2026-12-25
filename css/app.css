@@ -269,6 +269,7 @@ dialog { border: 0; padding: 0; color: inherit; max-width: none; max-height: non
   html:has(dialog[open] :is(textarea, input:not([type=checkbox], [type=radio], [type=file], [type=range])):focus) body::after { content: ""; position: absolute; z-index: 90; inset: 0 0 -160px; background: light-dark(#f2f2f7, #1c1c1e); }
 }
 .sheet.auto { height: auto; max-height: calc(100dvh - var(--safe-t) - 10px); }
+.sheet.auto .sheet-body { flex: 0 1 auto; }   /* its content decides, or Safari on wide screens leaves it no height */
 .sheet::backdrop { background: rgb(0 0 0 / .32); animation: fade-in .3s; }
 .sheet.closing { transform: translateY(100%); transition: transform .28s cubic-bezier(.4, 0, 1, 1); }
 .sheet.closing::backdrop { opacity: 0; transition: opacity .28s; }

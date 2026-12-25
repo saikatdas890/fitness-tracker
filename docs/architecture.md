@@ -10,6 +10,7 @@ flowchart LR
       move[Runs and walks<br>live, track, steps, gpx, map, pulse]
       eat[Meals<br>foods, typed, plate, ideas, pack, reader]
       food[Food graph<br>links]
+      ways[Map graph<br>ways]
       sums[Targets and trends<br>nutrition, insights]
       store[What is on screen, and the checks on every record<br>store, model]
     end
@@ -26,12 +27,14 @@ flowchart LR
   packs[Open Food Facts]
   screens --> move & eat & sums
   eat --> food
+  move --> ways
   move & eat & sums --> store --> db
   move <-->|begin, pause, finish / live numbers| bridge
   bridge --> recorder & around & vault
   move -->|area on the map| maps
   eat -->|photo or words, a short food list| ai
   eat -->|number on the pack| packs
+  ways <-->|a link, when somebody sends one| other[Somebody else's phone]
 ```
 
 ## What holds it together
@@ -42,6 +45,7 @@ flowchart LR
 - `js/sheets/index.js` loads a sheet the first time it is opened.
 - `sw.js` keeps the files for offline use. `tools/build_sw.mjs` writes it, and phones only get a change once it has run.
 - Three services are asked, each for one thing and only when it is needed. The page's security policy refuses any other.
+- A route goes from one phone to another inside a link that a person sends, in the part after `#`, which browsers don't pass on to the website. So there is no server for it, and nobody can look up who runs where.
 
 ## Use cases
 
@@ -57,6 +61,8 @@ flowchart LR
     m4([Measure your heart rate])
     m5([Bring in and send on activity files])
     m6([Bring in what a watch recorded *])
+    m7([Find a route near you, and follow it])
+    m8([Send a route to somebody])
   end
   subgraph eat[Eat]
     e1([Search 1,200 foods])
@@ -72,12 +78,13 @@ flowchart LR
     b3([Set your targets])
     b4([Back up and restore])
   end
-  you --- m1 & m2 & m3 & m4 & m5 & m6
+  you --- m1 & m2 & m3 & m4 & m5 & m6 & m7 & m8
   you --- e1 & e2 & e3 & e4 & e5 & e6
   you --- b1 & b2 & b3 & b4
   m3 --- maps[OpenFreeMap]
   m4 --- camera[Camera]
   m6 --- health[Apple Health]
+  m7 & m8 --- other[Somebody else, by link]
   e2 --- packs[Open Food Facts]
   e3 --- ai[Gemini or Claude, if you choose them]
 ```

@@ -138,12 +138,13 @@ export function script(path, src) {
   if (loose.length) parts.push({ file: path, name: '(start)', kind: 'start', a: loose[0][0], b: loose.at(-1)[1], ranges: loose });
 
   /* what each part uses, and the texts in it */
+  const loop = p => v(p) === 'of' && sign(up[p], '(') && /^(for|await)$/.test(v(up[p] - 1)) && (p === up[p] + 2 || p === head(up[p] + 1)[1]);   // for (const x of list): no name
   const own = new Set(parts.filter(x => x.kind !== 'test').map(x => x.name)), above = new Map(notes.map(n => [line(n.b - 1), n]));
   for (const x of parts) {
     x.uses = new Map(); x.texts = []; x.ranges ??= [[x.a, x.b]];
     for (const [a, b] of x.ranges) for (let p = a; p < b; p++) {
       const k = T[p]; if (k.t === 'text' || k.t === 'part') { x.texts.push([k.v, p]); if (v(p - 1) === '(' && v(p - 2) === 'import') lazy.add(at(p)); }
-      if (!name(p) || names.has(p) || sign(p - 1, '.') || sign(p - 1, '?.') || local(p)) continue;
+      if (!name(p) || names.has(p) || sign(p - 1, '.') || sign(p - 1, '?.') || local(p) || loop(p)) continue;
       const inside = sign(up[p], '{') && (sign(p - 1, '{') || sign(p - 1, ',')); if (inside && sign(p + 1, ':')) continue;   // the name of a field
       if (sign(p + 1, '(') && sign(mate[p + 1] + 1, '{') && !/^(if|for|while)$/.test(v(p - 1)) && up[p] >= 0) continue;   // the name of a method
       const n = v(p), f = from.get(n); if (f) { const to = f[1] === '*' ? sign(p + 1, '.') ? [f[0], v(p + 2)] : [f[0], '*'] : f; x.uses.set(to.join(' '), to); } else if (own.has(n) && n !== x.name) x.uses.set(path + ' ' + n, [path, n]);

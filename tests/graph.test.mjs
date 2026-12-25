@@ -43,6 +43,7 @@ test('JavaScript is read the way a browser reads it', () => {
   assert.deepEqual(uses(top + 'const a = ({ b, x: c = 3 }, ...d) => b + c;'), [], 'names of its own');
   assert.deepEqual(uses(top + 'function a() { for (const b of []) f(b); try { } catch (c) { f(c); } }'), [], 'names of a loop and of a catch');
   assert.deepEqual(uses(top + 'function a() { { const b = 3; f(b); } return b; }'), ['x.js b'], 'a name of its own in only one block');
+  for (const [loop, used] of [['const x of y', []], ['const { x } of y', []], ['x of y', []], ['const x of of(y)', ['x.js of']]]) assert.deepEqual(uses(`const of = 1;\nfunction a() { for (${loop}) f(x); }`), used, `the word in a loop is no name: ${loop}`);
   assert.deepEqual(uses(top + 'const a = ({ d = b }) => { const e = () => c, f = 1; return f; };'), ['x.js b', 'x.js c'], 'values that stand in for missing ones');
   const parts = script('x.js', '/* The file */\n\n/* what a does */\nexport const a = 1,   // one\n  b = 2;   // two\nexport default function c() {}\nstart();\ntest(\'it works\', () => {});\n').parts;
   assert.deepEqual(parts.map(x => [x.name, x.from, x.to, x.about, !!x.out]), [['a', 4, 4, 'what a does one', true], ['b', 5, 5, 'two', true], ['c', 6, 6, '', true], ['it works', 8, 8, '', false], ['(start)', 7, 7, '', false]]);
