@@ -130,7 +130,7 @@ function match(raw) {
 /* the vegetable or fruit itself, when that is what was meant. any: whether or not */
 const BARE = new Set('raw fresh boiled steamed ripe plain cold sliced chopped grated'.split(' '));
 function market(words, a, any) {
-  const k = words.filter(w => !BARE.has(w)).map(w => spell(key(w))).join(' '), f = names().produce.get(k); if (!f) return null;
+  const k = words.filter(w => !BARE.has(w)).map(w => spell(key(w))).join(' '), f = k && names().produce.get(k); if (!f) return null;
   const counted = a && (a.g || a.unit === 'piece' || (a.q != null && !a.unit)); return any || counted || words.includes('raw') || FRESH.has(f.code) || k === 'potato' ? f : null;
 }
 
@@ -206,6 +206,7 @@ export function typed(text) {
     const { a, words, plain, joined } = list[i], next = list[i + 1], core = words.filter(w => !WEAK.has(w));
     if (a?.q === 0 && !a.g) continue;                                                       // "0 roti"
     if (core.length && core.every(w => WATER.has(w)) && core.some(w => /^(water|pa+ni|jal)$/.test(w))) continue;
+    if (!a && items.length && words.every(w => BARE.has(w))) continue;                      // "mango, ripe"
     const dry = DRY[core.join(' ')], weighed = dry && a && (a.g || /spoon/.test(a.unit));
     if (!weighed && next?.joined && !next.a && find([...words, ...next.words].map(key), true)) { next.words = [...words, ...next.words]; next.a = a; next.joined = false; continue; }   // "hot and sour soup"
     const one = weighed ? byCode.get(dry) : market(words, a); if (one) { items.push({ ...sized(one, a), seen: said(words) }); continue; }

@@ -192,6 +192,7 @@ test('typed meals mean what people wrote', () => {
     '65 idli': '2 idlis ASC144 odd', '3 kg rice': '1 katori ASC113 odd', '30 almonds': '30 almonds H001', '12 roti': '12 rotis ASC096', '20 peanuts': '1 handful H012', '4 parle g': '4 biscuits CT116', 'dal chawal': '1 katori ASC155, 1 katori ASC113', 'idli sambar': '2 idlis ASC144, 1 katori ASC167'
   };
   assert.deepEqual(Object.fromEntries(Object.keys(says).map(t => [t, read(t)])), says);
+  for (const [t, want] of [['Mango, ripe', '1 mango E039'], ['curd, plain and 2 roti', '1 katori L520, 2 rotis ASC096'], ['raw', '? raw']]) assert.equal(read(t), want, t);   // a word that only describes is not another food
   assert.deepEqual(typed('blarg').items, []); assert.equal(typed('2 roti').items[0].odd, undefined);
 });
 test('similar foods are marked, unless this person has eaten the food', () => {
