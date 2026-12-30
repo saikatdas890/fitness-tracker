@@ -53,30 +53,32 @@ const GAP = 12, ACROSS = { run: 6, walk: 2.5 };      // s without a position bef
 const JOG = 2.05;                                    // m/s, about 8 min per km: from here on hardly anyone still walks
 const FASTEST = 15, MOST_SPLITS = 1000;              // m/s that nobody has ever run, whatever a file says, and splits that are counted
 const DARK = 6000, SPOKE = 10000;                    // ms without a good position before steps give the distance; a step counter that said something within this time is working
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const NEW = 12000;                                   // ms after the start in which nobody is told that they stand: it takes a few steps until they are recognised
 const NAME = { run: 'Run', walk: 'Walk', auto: 'Recording' };
 
 /* How long a step is in m at c steps a minute. Walking: from 7300 steps of people whose way was measured at the foot (StrideLengthEstimation). A run on the spot or on a treadmill can only be guessed */
 export const stepLength = (running, c) => running && !(c > 0 && c < 130) ? .95 : Math.max(.56, Math.min(.74, .33 + .0038 * (c || 100)));
 
-/* type 'auto' finds out by itself whether it is a run or a walk. indoor: distance comes from steps only. goal: { m } or { s }. reach: how long this person's steps are compared with most people's. past: from a file, not happening now */
+/* type 'auto' finds out by itself whether it is a run or a walk. indoor: distance comes from steps only. goal: { m } or { s }. reach: how long this person's steps are compared with most people's, or with what the step counter says. past: from a file, not happening now */
 export function recorder({ type = 'run', kg = 70, unit = 'km', autoPause = true, goal = null, indoor = false, reach = 1, past = false } = {}) {
   const U = UNITS[unit] || UNITS.km, still = STILL[type] || STILL.walk, top = LIMIT[type] || LIMIT.run, across = ACROSS[type] || ACROSS.run, q = type === 'walk' ? .3 : .8;
   const pts = [], splits = [], said = [], gx = glide(q), gy = glide(q);
   let mode = 'idle', t0 = 0, now = 0, since = 0, halted = 0;                      // mode: idle, on, pause (by the person), auto (standing still), done; since: when this pause began; halted: ms of pauses so far
   let home = null, last = null, anchor = null, odd = 0, gps = 'none', lost = 0;   // anchor: where distance was last counted from; odd: jumps in a row; lost: seconds that were bridged
-  let ran = 0, blind = false, all = [0, 0];                                       // ran: metres since the anchor by the phone's own speed; blind: part of them had none; all: the total by position and by speed
+  let ran = 0, blind = false, all = [0, 0];                                       // ran: metres since the anchor by the phone's own speed; blind: part of them had none; all: the total by position and by speed where positions were good
   let m = 0, kcal = 0, up = 0, down = 0, alt = null, turn = null, counted = 0, jogged = 0;   // turn: the last height that counted; counted: moving seconds when distance last grew; jogged: metres run
   let speed = 0, pulse = 0, slow = 0, quick = 0, joined = false;                  // speed: calm enough to show; pulse: quick enough to notice a stop
   let steps = 0, stepSeen = 0, stepT = 0, cadence = 0, base = 0, bpm = 0, bpmT = 0, bpmMax = 0, bpmSum = 0, bpmN = 0;
   /* Outdoors the position gives the distance, and steps do where it is missing, too rough, or doesn't notice that someone walks, as in a building.
      feet: steps are in charge; foot: metres they made since distance last grew; onFoot: all that counted; spoke: when the counter last said something, woke: again after a silence; seen: the last good position;
      left: where and when positions were last in charge; back: what positions and steps have said since good ones returned; even: metres by position and by steps while both were good */
-  let feet = false, foot = 0, onFoot = 0, spoke = -Infinity, woke = 0, seen = 0, left = null, back = null, even = [0, 0], stood = null, lead = 0, nudge = 0, fit = reach > 0 ? reach : 1;   // stood: where someone waits; lead, nudge: metres and steps made while setting off again; fit: the reach that is used
+  let feet = false, foot = 0, onFoot = 0, spoke = -Infinity, woke = 0, seen = 0, left = null, back = null, even = [0, 0], trail = [], nudge = 0, fit = reach > 0 ? reach : 1;   // trail: where someone was in the last seconds of a stop; nudge: steps made while setting off again; fit: the reach that is used
   let mark = { m: 0, s: 0, up: 0, hr: 0, n: 0 }, slab = { m: 0, s: 0, alt: null }, told = {};
 
   const moving = t => mode === 'idle' ? 0 : Math.max(0, ((mode === 'pause' || mode === 'auto' || mode === 'done' ? since : t) - t0 - halted) / 1000);
   const tell = (k, text) => said.push({ k, text });
+  const apartFrom = p => Math.hypot(gx.x - p.x, gy.x - p.y);
   const place = f => ({ x: rad(f.lng - home.lng) * Math.cos(rad(home.lat)) * R, y: rad(f.lat - home.lat) * R });
   const far = x => { const n = Math.round(x / U.m * 100) / 100; return `${n} ${n === 1 ? U.one : U.many}`; };
 
@@ -102,8 +104,22 @@ export function recorder({ type = 'run', kg = 70, unit = 'km', autoPause = true,
     const need = !(off > 0) ? 6 : off <= 1 ? 1.5 : off <= 4 ? 3 : 6;
     if (alt - turn >= need) { up += alt - turn; turn = alt; } else if (turn - alt >= need) { down += turn - alt; turn = alt; }
   }
-  const hold = (kind, t) => { mode = kind; since = t; speed = quick = foot = nudge = 0; };
+  /* how much further someone gets than the phone's own speed says */
+  const low = () => all[0] > 200 ? clamp(all[0] / all[1], 1, 1.3) : 1;
+  /* at a stop and at the end the metres since distance last grew count too */
+  const settle = t => {
+    if (mode !== 'on' || !anchor || feet || indoor || last.acc > GOOD || last.m != null) return;
+    const d = apartFrom(anchor); if (d >= 2 && (blind || ran > d / 3)) { gain(d, t); if (pts.length) pts.at(-1)[4] = m; } anchor = { x: gx.x, y: gy.x, acc: last.acc, t: last.t }; ran = 0; blind = false;
+  };
+  const hold = (kind, t) => { settle(t); mode = kind; since = t; speed = quick = foot = nudge = 0; };
   const go = t => { halted += Math.max(0, t - since); mode = 'on'; since = slow = quick = 0; anchor = null; joined = false; ran = foot = 0; blind = false; };
+  /* m/s so far, or what most people do */
+  const usual = t => m > 100 ? m / Math.max(1, moving(t)) : type === 'run' ? 2.2 : 1.2;
+  /* Someone who stood goes on, since t at the latest. The phone's own speed says so many seconds late, so the way counts from where they were before, and the time that it usually takes them */
+  const leave = t => {
+    const from = trail[0], way = from ? apartFrom(from) : 0; go(Math.max(since, Math.min(t, (last?.t ?? t) - way / usual(now) * 1000)));
+    if (from && !indoor) { anchor = from; blind = true; } trail = [];
+  };
   const bySteps = (d, t) => { gain(d, t); onFoot += d; foot = 0; };
   /* positions are no use here: what the steps have made since distance last grew counts, and from now on all that they make */
   const toSteps = (t, why) => { feet = true; left = why === 'dark' && anchor ? { x: anchor.x, y: anchor.y, t: seen, m } : null; back = null; if (mode === 'on' && foot) bySteps(foot, t); anchor = null; ran = 0; blind = false; slow = quick = 0; };
@@ -126,15 +142,15 @@ export function recorder({ type = 'run', kg = 70, unit = 'km', autoPause = true,
       gps = acc <= GOOD ? 'good' : acc <= USABLE ? 'weak' : 'poor'; if (acc > USABLE * (last && f.t - last.t > 20000 ? 1.6 : 1)) return;
       const own = f.speed != null && f.speed >= 0 ? Math.min(f.speed, top) : null; if (own == null && f.m == null && !indoor && (heard || acc > GOOD)) { if (acc > GOOD) gps = 'poor'; return; }   // without a speed it is a guess from the wifi around, and steps know better
       if (!home) home = { lat: f.lat, lng: f.lng };
-      const p = place(f), r = Math.max(3, acc) ** 2 * .5, dt = last ? (f.t - last.t) / 1000 : 0; if (last && dt <= 0) return;
+      const p = place(f), r = Math.max(3, acc) ** 2 * .25, dt = last ? (f.t - last.t) / 1000 : 0; if (last && dt <= 0) return;
       /* a jump that nobody could run is left out, unless the signal insists */
       if (last && Math.hypot(p.x - last.x, p.y - last.y) > top * dt + acc + last.acc && ++odd < 4) return;
       const leapt = odd >= 4, gap = !!last && dt > GAP, fresh = !last || leapt || gap; odd = 0;
       if (fresh) { gx.set(p.x, r); gy.set(p.y, r); } else { gx.step(p.x, r, dt); gy.step(p.y, r, dt); }
-      const was = last, at = { x: gx.x, y: gy.x }, by = !was || fresh || own == null || was.own == null ? null : (own + was.own) / 2 * dt; last = { ...p, t: f.t, acc, own, m: f.m }; seen = f.t;   // by: metres since the last one by the phone's own speed
+      const was = last, at = { x: gx.x, y: gy.x, acc, t: f.t }, by = !was || fresh || own == null || was.own == null ? null : (own + was.own) / 2 * dt; last = { ...p, t: f.t, acc, own, m: f.m }; seen = f.t;   // by: metres since the last one by the phone's own speed
       if (!was && !indoor) for (const q of pts) if (!q[1] && !q[2]) { q[1] = f.lat; q[2] = f.lng; }   // steps from before there was a position
       if (was && !fresh) { if (by == null) blind = true; else ran += by; }
-      const v = f.m != null && was?.m != null ? (f.m - was.m) / dt : own ?? Math.hypot(gx.v, gy.v); if (!feet) speed = fresh ? v : speed + (v - speed) * Math.min(1, dt * .2); pulse = fresh ? v : pulse + (v - pulse) * Math.min(1, dt * .45);
+      const v = f.m != null && was?.m != null ? (f.m - was.m) / dt : own ?? Math.hypot(gx.v, gy.v), real = own == null || f.m != null ? v : v * low(); if (!feet) speed = fresh ? real : speed + (real - speed) * Math.min(1, dt * .2); pulse = fresh ? v : pulse + (v - pulse) * Math.min(1, dt * .45);
       if (f.alt != null && Number.isFinite(f.alt) && !(f.altAcc > 20) && mode !== 'pause') climb(f.alt, f.altAcc);
       if (mode === 'pause') return;
 
@@ -153,19 +169,26 @@ export function recorder({ type = 'run', kg = 70, unit = 'km', autoPause = true,
       }
       if (autoPause) {
         /* a rough position without a speed can't tell walking from standing */
-        if (mode === 'on') { if (pulse < still[0] && (own != null || f.m != null || acc <= 12)) { slow ||= f.t - 2000; if (f.t - slow >= 7000 && f.t - stepT > 4000 && !(heard && f.t - t0 < NEW)) { hold('auto', slow); stood = at; lead = 0; tell('auto', 'Paused.'); } } else slow = 0; }
-        else if (pulse > still[1]) { lead += by || 0; if (++quick >= 2) { const from = stood, way = lead; go(Math.max(since, f.t - 3000)); if (!indoor) { anchor = from; ran = way; blind = by == null; } tell('auto', 'Resumed.'); } } else { quick = lead = 0; stood = at; }   // the first steps count from where someone stood
+        if (mode === 'on') { if (pulse < still[0] && (own != null || f.m != null || acc <= 12)) { slow ||= f.t - 2000; if (f.t - slow >= 7000 && f.t - stepT > 4000 && !(heard && f.t - t0 < NEW)) { hold('auto', slow); trail = [at]; tell('auto', 'Paused.'); } } else slow = 0; }
+        else {
+          trail.push(at); while (trail.length > 1 && f.t - trail[0].t > 15000) trail.shift();
+          if (!(pulse > still[1])) quick = 0; else if (++quick >= 2) { leave(f.t - 3000); tell('auto', 'Resumed.'); }
+        }
       }
       if (mode !== 'on' || indoor) return;
       if (!anchor || leapt) { if (leapt) joined = false; anchor = at; ran = 0; blind = false; if (acc <= GOOD * 1.5) keep(f.t, at); return; }   // where the signal jumped to is not where anyone ran
       if (f.m != null && was.m != null) { if (f.m > was.m) gain(Math.min(f.m - was.m, dt * FASTEST), f.t); anchor = at; keep(f.t, at); return; }
-      /* Distance is measured over stretches of several metres, so the wobble of a position doesn't add up. The phone also knows its speed from the
-         satellites' signal itself, which wobbles far less: that decides most of it, unless it plainly doesn't match where the person got to. */
-      const d = Math.hypot(at.x - anchor.x, at.y - anchor.y), least = Math.max(4, Math.min(12, acc * .6));
+      /* Distance is measured from position to position, over stretches as long as a position is unsure: over shorter ones its wobble adds up, and longer ones cut the corners.
+         The phone also reads its speed from the satellites' signal. That wobbles less, but on many phones it is too low, by up to a quarter. So it only says who stands and
+         which position jumped, and decides where positions are poor. */
+      const d = apartFrom(anchor), least = clamp(acc, 6, 12);
       if (d >= least || ran >= least * 2) {
-        all[0] += d; all[1] += blind ? d : ran; const sound = !blind && (all[0] < 80 || all[1] > all[0] * .45), way = !sound ? d : d > ran * 3 ? ran : ran > d * 2.5 ? d : ran * .8 + d * .2;
+        const s = (f.t - anchor.t) / 1000, sure = blind ? 1 : clamp((22 - Math.max(acc, anchor.acc)) / 10, 0, 1); if (!blind && sure === 1) { all[0] += d; all[1] += ran; }
+        const sound = !blind && (all[0] < 80 || all[1] > all[0] * .45), sky = ran * low(), stands = ran < d / 3 && d / s < still[1],
+          good = blind ? d : stands || d < least ? ran : Math.min(d, Math.max(sky, s * usual(f.t)) * 1.5),
+          poor = !sound ? d : d > sky * 3 ? sky : sky > d * 2.5 ? d : sky * .8 + d * .2, way = good * sure + poor * (1 - sure);
         gain(way, f.t); anchor = at; ran = 0; blind = false;
-        if (foot && acc <= GOOD && !base) { even[0] += way; even[1] += foot / fit; if (even[1] > 150) fit = Math.max(.6, Math.min(1.6, even[0] / even[1])); } foot = 0;   // how long this person's steps really are
+        if (foot && acc <= GOOD) { even[0] += way; even[1] += foot / fit; if (even[1] > 150) fit = Math.max(.6, Math.min(1.6, even[0] / even[1])); } foot = 0;   // how long this person's steps really are
       }
       if (acc <= GOOD * 1.5) keep(f.t, at);
     },
@@ -174,7 +197,7 @@ export function recorder({ type = 'run', kg = 70, unit = 'km', autoPause = true,
        Some phones only report new steps, some in batches, and none while they sleep. So a gap says nothing until it is clear how many steps fell into it */
     steps(n, t, metres, rate) {
       if (mode === 'idle' || mode === 'done') return; if (rate != null && t - spoke > SPOKE && spoke > 0) { woke = stepT = t; cadence = 0; }   // a counter in a page that was out of sight doesn't know what happened meanwhile
-      now = Math.max(now, t); spoke = t; const more = Math.max(0, n - stepSeen), c = rate > 0 ? rate : cadence, running = type === 'run' || (type === 'auto' && c > 135), way = metres != null ? Math.max(0, metres - base) : more * stepLength(running, c) * fit;
+      now = Math.max(now, t); spoke = t; const more = Math.max(0, n - stepSeen), c = rate > 0 ? rate : cadence, running = type === 'run' || (type === 'auto' && c > 135), way = (metres != null ? Math.max(0, metres - base) : more * stepLength(running, c)) * fit;
       const quiet = t - (stepT || t0), busy = more / (c > 60 ? c / 60 : running ? 2.6 : 1.7) * 1000;   // ms without news, and how much of that these steps took
       if (!indoor && !past && !feet && mode !== 'pause' && t - Math.max(seen, t0, woke) > DARK) toSteps(t, 'dark');
       if (autoPause && (indoor || feet)) {
@@ -182,7 +205,7 @@ export function recorder({ type = 'run', kg = 70, unit = 'km', autoPause = true,
         if (mode === 'on' && quiet > calm && quiet - busy > calm - 2000) { hold('auto', stepT || t0); if (!more) tell('auto', 'Paused.'); }
         if (mode === 'auto' && more) { go(Math.max(since, t - busy)); if (waited) tell('auto', 'Resumed.'); }
       } else if (autoPause && !past && mode === 'auto' && more) {   // the position says that someone stands, the steps that they walk
-        foot += way; nudge += more; if (nudge < 8) return count(more, n, t, metres, rate); const had = foot - way; go(Math.max(since, t - nudge / more * busy)); foot = had; tell('auto', 'Resumed.');
+        foot += way; nudge += more; if (nudge < 8) return count(more, n, t, metres, rate); const had = foot - way; leave(t - nudge / more * busy); foot = had; tell('auto', 'Resumed.');
       }
       count(more, n, t, metres, rate); if (mode !== 'on' || !way || past) return;
       if (indoor || feet) {
@@ -210,7 +233,7 @@ export function recorder({ type = 'run', kg = 70, unit = 'km', autoPause = true,
     points: () => pts,
 
     end(t) {
-      if (mode === 'done' || mode === 'idle') return null; now = Math.max(now, t); burn(); if (mode === 'on') since = t; mode = 'done';
+      if (mode === 'done' || mode === 'idle') return null; now = Math.max(now, t); settle(t); burn(); if (mode === 'on') since = t; mode = 'done';
       const s = moving(t), kind = type !== 'auto' ? type : jogged > m / 2 ? 'run' : 'walk'; tell('end', `${NAME[kind]} finished. ${far(m)} in ${spokenTime(s)}.`);
       const mostly = onFoot > m * .8 && onFoot > 0, rest = { m: m - mark.m, s: s - mark.s, up: up - mark.up, hr: bpmN > mark.n ? Math.round((bpmSum - mark.hr) / (bpmN - mark.n)) : 0 };
       return {
